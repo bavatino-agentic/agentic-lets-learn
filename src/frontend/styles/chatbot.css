@@ -1525,9 +1525,9 @@ body[data-theme="light"] .st-key-knowledge_upload_drawer [data-testid="stFileUpl
 
 /* Dark theme */
 body[data-theme="dark"] [data-testid="stToolbar"]::after {
-    border-color: rgba(255, 255, 255, 0.28);
-    background-color: transparent;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='12' cy='7' r='4'/%3E%3C/svg%3E");
+    border-color: rgba(167, 139, 250, 0.45);
+    background-color: var(--surface-raised);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23A78BFA' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='12' cy='7' r='4'/%3E%3C/svg%3E");
     background-size: 20px 20px;
 }
 
@@ -1546,7 +1546,7 @@ body[data-theme="dark"] .theme-toggle:hover {
 body[data-theme="dark"] .st-key-theme_toggle_toolbar button {
     border-color: var(--dark-border);
     background: var(--surface-raised);
-    color: var(--text);
+    color: var(--dark-warning);
     box-shadow: none;
 }
 
