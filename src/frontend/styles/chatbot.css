@@ -73,6 +73,8 @@ body[data-theme="dark"] {
     --line: #3A304A;
     --control-border: rgba(255, 255, 255, 0.28);
     --control-strong: #685780;
+    --sidebar-control: #5B21B6;
+    --sidebar-control-hover: #6D28D9;
     --shadow-sm: none;
     --shadow-lg: 0 10px 34px rgba(0, 0, 0, 0.32);
     color-scheme: dark;
@@ -1637,6 +1639,11 @@ body[data-theme="dark"] [data-testid="stChatInput"] button[aria-label="Upload fi
 body[data-theme="dark"] [data-testid="stChatInput"] button[aria-label="Upload files"]:hover,
 body[data-theme="dark"] [data-testid="stChatInput"] button[aria-label="Upload files"]:focus-visible {
     background: var(--brand-purple);
+    color: var(--on-accent);
+}
+
+body[data-theme="dark"] [data-testid="stSidebar"] .st-key-new_chat button,
+body[data-theme="dark"] [data-testid="stSidebar"] .st-key-new_chat button * {
     color: var(--on-accent);
 }
 
