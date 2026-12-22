@@ -401,12 +401,12 @@ The file is created when the application starts and is excluded from Git.
 | ------- | --- |
 | (.env) not showing | Run .env\Scripts\activate again |
 | ModuleNotFoundError | Run pip install -r requirements.txt |
-| No API key found error | Check .env exists, and key has no extra spaces |
+| No APIs key found error | Check .env exists, and key has no extra spaces |
 | Browser does not open | Go to <http://localhost:8501> manually |
 | Port already in use | Restart machine, or change ports in main.py |
 | 503 model or endpoint not found | For Gemini, set `LLM_API_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/` and verify `LLM_MODEL`; restart the app after editing `.env`. |
 | Index builds every time | Do not delete data/index_store/ between runs |
 | Slow first startup | Normal — embedding ~30 docs takes ~30 seconds once |
 | UI changes do not take effect | Restart the frontend (`streamlit run src/frontend/index.py`) |
-| APIs error | restart APis (`uvicorn src.api.conn:app --port 8000`) |
+| APIs errors | restart APIs (`uvicorn src.api.conn:app --port 8000`) |
 ---
