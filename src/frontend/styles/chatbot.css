@@ -229,8 +229,8 @@ body:has([data-testid="stSidebar"][aria-expanded="false"]) [data-testid="stStatu
     top: 17px !important;
     right: 66px !important;
     left: auto !important;
-    width: 45px !important;
-    height: 45px !important;
+    width: 34px !important;
+    height: 34px !important;
     margin: 0 !important;
     display: block !important;
     overflow: visible !important;

@@ -353,5 +353,71 @@ class SectionAwareChunkTests(unittest.TestCase):
         )
 
 
+class UploadReviewQueueTests(unittest.TestCase):
+    @staticmethod
+    def _sample_imports():
+        return [
+            {
+                "id": "imp-1",
+                "created_at": "2026-12-22T10:00:00Z",
+                "extracted": {
+                    "title": "Older Policy",
+                    "category": "hr",
+                    "summary": "Old summary.",
+                    "sections": [],
+                },
+            },
+            {
+                "id": "imp-2",
+                "created_at": "2026-12-22T11:00:00Z",
+                "extracted": {
+                    "title": "Latest Policy",
+                    "category": "hr",
+                    "summary": "Latest summary.",
+                    "sections": [],
+                },
+            },
+        ]
+
+    @staticmethod
+    def _run_review_app():
+        from src.frontend.components.upload import render_upload_popup
+
+        render_upload_popup()
+
+    def _assert_clears_extracted_record(self, button_label: str):
+        from streamlit.testing.v1 import AppTest
+
+        app = AppTest.from_function(self._run_review_app)
+        app.session_state["pending_dataset_imports"] = self._sample_imports()
+        app.session_state["chat_upload_results"] = [{"filename": "latest.txt", "changes": []}]
+        app.run()
+
+        self.assertTrue(
+            any(exp.label == "Extracted record" for exp in app.expander)
+        )
+        app.text_area(key="dataset_review_reason").input("Looks good").run()
+
+        ok_response = SimpleNamespace(ok=True, json=lambda: {})
+        with patch("src.frontend.components.upload.requests.post", return_value=ok_response) as post:
+            next(btn for btn in app.button if btn.label == button_label).click().run()
+
+        post.assert_called_once()
+        self.assertEqual(app.session_state["pending_dataset_imports"], [])
+        self.assertEqual(app.session_state["chat_upload_results"], [])
+        self.assertNotIn("extracted_record_imp-2", app.session_state)
+        self.assertNotIn("dataset_review_reason", app.session_state)
+        self.assertEqual(len(app.expander), 0)
+        self.assertTrue(
+            any("No pending uploads." in cap.value for cap in app.caption)
+        )
+
+    def test_approve_clears_extracted_record_section(self):
+        self._assert_clears_extracted_record("Approve")
+
+    def test_reject_clears_extracted_record_section(self):
+        self._assert_clears_extracted_record("Reject")
+
+
 if __name__ == "__main__":
     unittest.main()
