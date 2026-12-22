@@ -159,7 +159,7 @@ def render_upload_popup() -> None:
     with st.container(key="knowledge_upload_drawer"):
         st.markdown(
             '<div class="knowledge-upload-drawer-heading">'
-            "<span>Upload Documents</span>"
+            "<span>Upload Document</span>"
             "</div>",
             unsafe_allow_html=True,
         )
