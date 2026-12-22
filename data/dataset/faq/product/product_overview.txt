@@ -2,7 +2,7 @@ Here is the revised version of the overview, tailored to an **agentic AI-powered
 
 ---
 
-# Let's Learn — Powered by Bavatino, Your Intelligent Learning Assistant
+# Let's Learn — Powered by Bavatino, your Intelligent Professional Assistant
 
 **Let's Learn** is an **Agentic Learning Platform** designed for organizing coursework, managing study schedules, tracking mastery, and collaborating on academic projects. It provides boards, lists, and calendar views for assignments and study tasks, complete with due dates, priorities, prerequisite dependencies, comments, attachments, subtasks, custom fields, and built-in study timers.
 
