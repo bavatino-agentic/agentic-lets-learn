@@ -399,7 +399,7 @@ The file is created when the application starts and is excluded from Git.
 
 | Problem | Fix |
 | ------- | --- |
-| (genai_env) not showing | Run genai_env\Scripts\activate again |
+| (.env) not showing | Run .env\Scripts\activate again |
 | ModuleNotFoundError | Run pip install -r requirements.txt |
 | No API key found error | Check .env exists, and key has no extra spaces |
 | Browser does not open | Go to <http://localhost:8501> manually |
@@ -407,5 +407,6 @@ The file is created when the application starts and is excluded from Git.
 | 503 model or endpoint not found | For Gemini, set `LLM_API_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/` and verify `LLM_MODEL`; restart the app after editing `.env`. |
 | Index builds every time | Do not delete data/index_store/ between runs |
 | Slow first startup | Normal — embedding ~30 docs takes ~30 seconds once |
+| UI changes do not take effect | Restart the Streamlit frontend on other powershell (`streamlit run src/frontend/index.py`) |
 
 ---

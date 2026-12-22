@@ -757,6 +757,14 @@ body:has(.st-key-knowledge_upload_drawer) [data-testid="stBottom"] {
     text-transform: uppercase;
 }
 
+.chat-list-empty {
+    margin: 2px 2px 0;
+    color: var(--sidebar-muted);
+    font-size: 12px;
+    line-height: 1.4;
+    opacity: 0.55;
+}
+
 [data-testid="stSidebar"] .st-key-chat_history_container {
     flex: 1 1 auto;
     height: calc(100dvh - 408px);
@@ -1816,6 +1824,10 @@ body[data-theme="dark"] [data-testid="stSidebar"] .st-key-new_chat button * {
     }
 
     .chat-list-heading {
+        font-size: 11px;
+    }
+
+    .chat-list-empty {
         font-size: 11px;
     }
 
