@@ -27,21 +27,6 @@ def load_png_data_uri(path: str) -> str:
 
 
 @st.cache_data
-def load_svg_data_uri(name: str) -> str:
-    svg = (FRONTEND_DIR / "assets" / "icons" / f"{name}.svg").read_bytes()
-    return f"data:image/svg+xml;base64,{base64.b64encode(svg).decode('ascii')}"
-
-
-def _local_icon_css() -> str:
-    icons = ("comment", "dark_mode", "light_mode", "close", "attach_file")
-    vars_css = "\n".join(
-        f'    --icon-{name.replace("_", "-")}: url("{load_svg_data_uri(name)}");'
-        for name in icons
-    )
-    return f":root {{\n{vars_css}\n}}\n"
-
-
-@st.cache_data
 def load_suggestions(path: str):
     suggestions = json.loads(Path(path).read_text(encoding="utf-8"))
     if not isinstance(suggestions, list) or not all(
@@ -105,7 +90,7 @@ def configure_page() -> None:
     )
     css_path = FRONTEND_DIR / "styles" / "chatbot.css"
     st.markdown(
-        f"<style>{_local_icon_css()}{css_path.read_text(encoding='utf-8')}</style>",
+        f"<style>{css_path.read_text(encoding='utf-8')}</style>",
         unsafe_allow_html=True,
     )
 
