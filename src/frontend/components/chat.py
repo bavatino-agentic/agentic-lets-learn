@@ -9,10 +9,10 @@ from html import escape
 import requests
 import streamlit as st
 
+from src.agent.settings import SUGGESTIONS_FILE
 from src.frontend.components.state import save_message, stop_request
 from src.frontend.components.ui import (
     API_URL,
-    PROJECT_ROOT,
     issue_logger,
     load_suggestions,
     request_store,
@@ -178,9 +178,7 @@ def _render_welcome() -> None:
         "</div>",
         unsafe_allow_html=True,
     )
-    suggestions = load_suggestions(
-        str(PROJECT_ROOT / "data" / "suggestions.json")
-    )
+    suggestions = load_suggestions(str(SUGGESTIONS_FILE))
     st.markdown('<div class="suggestion-list">', unsafe_allow_html=True)
     for index, suggestion in enumerate(suggestions):
         if st.button(

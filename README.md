@@ -12,9 +12,11 @@ Bavatino is designed to serve as your Learning Professional and Personal Assista
 ```text
 lets-learn/
 ├── data/
-│   ├── suggestions.json                <- Welcome-screen suggestions
 │   ├── dataset/
 │   │   ├── system/                     <- Built-in knowledge
+│   │   │   ├── edge_cases.json
+│   │   │   ├── policies.json
+│   │   │   ├── suggestions.json        <- Welcome-screen suggestions
 │   │   │   ├── pricing/
 │   │   │   ├── features/
 │   │   │   ├── product/
@@ -223,16 +225,16 @@ flowchart LR
 | Human review and feedback | `src/agent/feedback/review.py` |
 | Manual OCR upload, approval, and audit | `src/agent/ingestion/` |
 
-\- Conversational edge cases are configured in `data/edge_cases.json`. Each category supports exact `phrases`, regular-expression `patterns`, and a single `answer`.
+\- Conversational edge cases are configured in `data/dataset/system/edge_cases.json`. Each category supports exact `phrases`, regular-expression `patterns`, and a single `answer`.
 \- The file is reloaded automatically when it changes, so greetings, farewells, gratitude, motivation, disappointment, noise, and off-topic responses can be updated without changing Python code.
 
-\- AI policy enforcement is configured separately in `data/policies.json` and executed by `src/agent/gateway/input_guard.py`.
+\- AI policy enforcement is configured separately in `data/dataset/system/policies.json` and executed by `src/agent/gateway/input_guard.py`.
 Provider access for RAG generation and background learning is centralized in `src/agent/gateway/client.py`.
 \- Unmatched user input is evaluated asynchronously for possible new policy patterns. Proposals are stored in `data/policy_proposals.jsonl` without the raw question, independently judged, and applied only when confidence is at least `0.95`.
 
 \- When a question has no relevant documentation, the LLM also classifies it in a background thread. Candidate conversational edge cases are deduplicated into `data/edge_case_proposals.jsonl`.
 \- A separate model-as-judge prompt validates the category, phrase fidelity, response safety, and absence of factual or account intent.
-Proposals judged valid with confidence of at least `0.90` are marked `approved: true`; the next query adds them to `data/edge_cases.json`.
+Proposals judged valid with confidence of at least `0.90` are marked `approved: true`; the next query adds them to `data/dataset/system/edge_cases.json`.
 Judge reason and confidence remain in the queue for audit. Rejected proposals retain `approved: false`.
 
 \- Low-confidence, non-noise questions are automatically deduplicated into `data/review_queue.jsonl`.
