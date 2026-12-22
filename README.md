@@ -1,5 +1,5 @@
 
-# Let's Talk - Agentic Communication Platform
+# Let's Learn - Agentic Learning Platform
 
 **Powered by Bavatino, an Intelligent Professional Assistant.**
 
