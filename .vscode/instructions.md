@@ -71,6 +71,28 @@ provider-specific behavior behind existing model and gateway boundaries.
   upload approval semantics without explicit requirements and regression
   coverage.
 
+## Conversational edge-case learning
+
+- Recognize explicit user learning requests that begin or end with `Learn it`.
+  Accept `Learn it: <phrase> => <answer>` and phrase-only forms.
+- Keep parsing and proposal creation in `src/agent/rag/edge_learning.py`; keep
+  matching and response selection in `src/agent/rag/edge_cases.py`.
+- Route learning intent through `RAGPipeline` before retrieval, SQL, or
+  generation so the command itself is never treated as a product question.
+- Preserve the independent model-as-judge requirement. Apply a learned phrase
+  only when it is a supported conversational category and the approved
+  confidence meets the configured threshold.
+- Store deduplicated exact phrases and phrase-specific answers in
+  `data/dataset/system/edge_cases.json`. Do not replace the default category
+  answer for unrelated phrases.
+- Keep proposal entries auditable with the original phrase, normalized phrase,
+  category, suggested or generated answer, judge reason/confidence, approval,
+  application state, and timestamp.
+- On rejection or duplicate input, return an explicit outcome; never claim that
+  the platform learned content unless an approved proposal was applied.
+- Add regression coverage for parsing, application, exact-answer selection,
+  duplicate handling, and rejected or unsafe proposals.
+
 ## API and UI contract
 
 - Keep backend response models, endpoint behavior, and Streamlit consumers in

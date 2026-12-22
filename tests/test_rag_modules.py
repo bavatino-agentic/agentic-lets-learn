@@ -23,6 +23,7 @@ from src.agent.rag.edge_cases import short_circuit_question
 from src.agent.rag.edge_learning import (
     apply_approved_edge_cases,
     judge_edge_case,
+    parse_learn_it_command,
     propose_edge_case,
     queue_edge_case_proposal,
 )
@@ -276,6 +277,31 @@ class FeedbackTests(unittest.TestCase):
             proposal = json.loads(path.read_text(encoding="utf-8"))
             self.assertTrue(proposal["approved"])
 
+    def test_parse_learn_it_command_with_suggested_answer(self):
+        self.assertEqual(
+            parse_learn_it_command(
+                'Learn it: "Good to learn" => "I am ready to help."'
+            ),
+            {
+                "phrase": "Good to learn",
+                "answer": "I am ready to help.",
+            },
+        )
+        self.assertEqual(
+            parse_learn_it_command("Please Learn it: Good to see you"),
+            {"phrase": "Good to see you", "answer": None},
+        )
+        self.assertEqual(
+            parse_learn_it_command("Learn it. Good evening"),
+            {"phrase": "Good evening", "answer": None},
+        )
+        self.assertEqual(
+            parse_learn_it_command("Good evening. Learn it"),
+            {"phrase": "Good evening.", "answer": None},
+        )
+        self.assertIsNone(parse_learn_it_command("Please Learn it"))
+        self.assertIsNone(parse_learn_it_command("What should I learn?"))
+
     def test_approved_edge_case_updates_json_config(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
@@ -310,6 +336,9 @@ class FeedbackTests(unittest.TestCase):
             self.assertEqual(apply_approved_edge_cases(queue_path, config_path), 1)
             updated = json.loads(config_path.read_text(encoding="utf-8"))
             self.assertIn("i am leaving", updated["farewells"]["phrases"])
+            self.assertEqual(
+                updated["farewells"]["answers"]["i am leaving"], "Take care."
+            )
 
     def test_approved_corrections_are_exported_for_retrieval(self):
         with tempfile.TemporaryDirectory() as temp_dir:

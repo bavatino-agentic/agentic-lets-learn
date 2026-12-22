@@ -13,7 +13,11 @@ from src.agent.gateway.policy_learning import (
 )
 from src.agent.rag.documents import dataset_checksum, format_context
 from src.agent.rag.edge_cases import short_circuit_question
-from src.agent.rag.edge_learning import apply_approved_edge_cases, propose_edge_case
+from src.agent.rag.edge_learning import (
+    apply_approved_edge_cases,
+    parse_learn_it_command,
+    propose_edge_case,
+)
 from src.agent.rag.generation import confidence_for, generate_answer, validate_answer
 from src.agent.rag.indexer import INDEX_FORMAT, load_or_build_index
 from src.agent.rag.prompts import load_prompts
@@ -76,6 +80,9 @@ class RAGPipeline:
         moderation = guard_input(question)
         if moderation:
             return moderation
+        learn_request = parse_learn_it_command(question)
+        if learn_request:
+            return self._learn_suggested_edge_case(learn_request)
         sql_answer = self.dataset_sql.answer(question)
         if sql_answer:
             return sql_answer
@@ -122,6 +129,38 @@ class RAGPipeline:
             "sources": sources,
             "ok": ok,
             "confidence": confidence_for(ok, len(retrieved)),
+        }
+
+    def _learn_suggested_edge_case(self, suggestion: dict) -> dict:
+        queued = propose_edge_case(
+            self.gateway,
+            suggestion["phrase"],
+            EDGE_CASE_PROPOSALS_FILE,
+            suggestion["answer"],
+        )
+        applied = apply_approved_edge_cases(
+            EDGE_CASE_PROPOSALS_FILE, EDGE_CASES_FILE
+        ) if queued else 0
+        if applied:
+            return {
+                "answer": (
+                    f'I learned "{suggestion["phrase"]}" and will use it in future '
+                    "conversations."
+                ),
+                "sources": [],
+                "ok": True,
+                "confidence": 1.0,
+                "fast_path": True,
+            }
+        return {
+            "answer": (
+                "I couldn't learn that phrase safely. Please suggest a short "
+                "conversational phrase and an appropriate response."
+            ),
+            "sources": [],
+            "ok": False,
+            "confidence": 0.0,
+            "fast_path": True,
         }
 
     def _learn_unmatched_input(self, question: str) -> None:

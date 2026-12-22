@@ -27,29 +27,31 @@ def short_circuit_question(question: str) -> dict | None:
     config = _load_config()
 
     for name in ("greetings", "thanks", "farewells"):
-        phrases = config[name].get("phrases", [])
-        patterns = config[name].get("patterns", [])
-        if normalized in phrases or _matches_patterns(normalized, patterns):
-            return _instant_response(config[name]["answer"])
+        if _matches_category(config[name], normalized):
+            return _instant_response(_answer_for(config[name], normalized))
 
     for name in ("motivation", "disappointment"):
-        if (
-            normalized in config[name].get("phrases", [])
-            or _matches_patterns(normalized, config[name].get("patterns", []))
-        ):
-            return _instant_response(config[name]["answer"])
+        if _matches_category(config[name], normalized):
+            return _instant_response(_answer_for(config[name], normalized))
 
     alphanumeric = re.sub(r"[^a-z0-9]+", "", normalized)
     words = normalized.split()
     if len(alphanumeric) < 3 or len(words) > 2 and len(set(words)) == 1:
         return _instant_response(config["noise"]["answer"])
 
-    if (
-        normalized in config["off_topic"].get("phrases", [])
-        or _matches_patterns(normalized, config["off_topic"].get("patterns", []))
-    ):
-        return _instant_response(config["off_topic"]["answer"])
+    if _matches_category(config["off_topic"], normalized):
+        return _instant_response(_answer_for(config["off_topic"], normalized))
     return None
+
+
+def _matches_category(category: dict, text: str) -> bool:
+    return text in category.get("phrases", []) or _matches_patterns(
+        text, category.get("patterns", [])
+    )
+
+
+def _answer_for(category: dict, text: str) -> str:
+    return category.get("answers", {}).get(text, category["answer"])
 
 
 def _matches_patterns(text: str, patterns: list[str]) -> bool:

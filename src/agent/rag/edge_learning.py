@@ -17,8 +17,65 @@ ALLOWED_CATEGORIES = {
 }
 JUDGE_CONFIDENCE_THRESHOLD = 0.9
 _file_lock = threading.Lock()
+_LEARN_IT_PATTERN = re.compile(r"\blearn\s+it\b", re.IGNORECASE)
 
-def propose_edge_case(gateway, question: str, queue_path: Path) -> bool:
+
+def parse_learn_it_command(question: str) -> dict | None:
+    """Extract a user-requested phrase and optional answer from a Learn it command."""
+    marker = _LEARN_IT_PATTERN.search(question)
+    if not marker:
+        return None
+
+    trailing_content = question[marker.end():]
+    content = trailing_content if trailing_content.strip() else question[:marker.start()]
+    content = content.lstrip(" \t\r\n:;,-.!?").rstrip()
+    content = re.sub(
+        r"^(?:please|can you|could you)(?:\s+|$)",
+        "",
+        content,
+        flags=re.IGNORECASE,
+    )
+    if not content:
+        return None
+
+    answer_match = re.fullmatch(
+        r"(.+?)\s*(?:=>|->|\||;|\n)\s*"
+        r"(?:(?:answer|response|reply)\s*[:=]\s*)?(.+)",
+        content,
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+    if not answer_match:
+        answer_match = re.fullmatch(
+            r"(.+?)\s+(?:answer|response|reply)\s*[:=]\s*(.+)",
+            content,
+            flags=re.IGNORECASE | re.DOTALL,
+        )
+
+    phrase = _strip_wrapping_quotes(
+        (answer_match.group(1) if answer_match else content).strip()
+    )
+    answer = (
+        _strip_wrapping_quotes(answer_match.group(2).strip())
+        if answer_match
+        else None
+    )
+    if not phrase:
+        return None
+    return {"phrase": phrase, "answer": answer}
+
+
+def _strip_wrapping_quotes(value: str) -> str:
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in {'"', "'"}:
+        return value[1:-1].strip()
+    return value
+
+
+def propose_edge_case(
+    gateway,
+    question: str,
+    queue_path: Path,
+    suggested_answer: str | None = None,
+) -> bool:
     """Classify a candidate, then ask an independent model-as-judge to review it."""
     prompt = (
         "Classify whether this end-user input is a conversational edge case that "
@@ -29,7 +86,13 @@ def propose_edge_case(gateway, question: str, queue_path: Path) -> bool:
         "Use null for category/answer and false for is_edge_case when uncertain. "
         "Keep phrase normalized, lowercase, and under 120 characters. Keep answer "
         "supportive, concise, and under 200 characters.\n"
-        f"Input: {question!r}"
+        + (
+            f"The user explicitly suggested this answer; preserve its meaning: "
+            f"{suggested_answer!r}\n"
+            if suggested_answer
+            else ""
+        )
+        + f"Input: {question!r}"
     )
     response = gateway.complete(
         messages=[{"role": "user", "content": prompt}],
@@ -41,6 +104,8 @@ def propose_edge_case(gateway, question: str, queue_path: Path) -> bool:
     proposal = json.loads(content)
     if proposal.get("is_edge_case") is not True:
         return False
+    if suggested_answer is not None:
+        proposal["answer"] = suggested_answer.strip()
 
     judgment = judge_edge_case(gateway, question, proposal)
     proposal.update(
@@ -157,15 +222,10 @@ def apply_approved_edge_cases(queue_path: Path, config_path: Path) -> int:
             if category not in ALLOWED_CATEGORIES:
                 entries.append(proposal)
                 continue
-            if "phrases" in config[category]:
-                if phrase not in config[category]["phrases"]:
-                    config[category]["phrases"].append(phrase)
-            else:
-                if "patterns" not in config[category]:
-                    config[category]["patterns"] = []
-                pattern = r"\b" + re.escape(phrase) + r"\b"
-                if pattern not in config[category]["patterns"]:
-                    config[category]["patterns"].append(pattern)
+            config[category].setdefault("phrases", [])
+            if phrase not in config[category]["phrases"]:
+                config[category]["phrases"].append(phrase)
+            config[category].setdefault("answers", {})[phrase] = proposal["answer"]
             config[category]["answer"] = proposal["answer"]
             proposal["applied"] = True
             applied += 1
