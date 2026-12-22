@@ -166,7 +166,6 @@ def render_upload_popup() -> None:
         if st.button(
             "",
             key="close_knowledge_upload_drawer",
-            icon=":material/close:",
             help="Close knowledge uploads",
             type="secondary",
         ):

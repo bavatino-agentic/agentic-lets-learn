@@ -177,15 +177,16 @@ body:has([data-testid="stSidebar"][aria-expanded="false"]) [data-testid="stStatu
     width: 34px;
     height: 34px;
     flex: 0 0 auto;
-    border: 1px solid rgba(255, 255, 255, 0.32);
+    border: 1px solid var(--control-border);
     border-radius: 50%;
-    background-color: var(--brand-deep);
+    background-color: var(--surface);
     background-image:
-        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='12' cy='7' r='4'/%3E%3C/svg%3E"),
-        linear-gradient(135deg, rgba(124, 58, 237, 0.72), rgba(56, 189, 248, 0.42));
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232C0D65' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='12' cy='7' r='4'/%3E%3C/svg%3E"),
+        linear-gradient(135deg, rgba(124, 58, 237, 0.18), rgba(56, 189, 248, 0.24));
     background-repeat: no-repeat;
     background-position: center;
     background-size: 20px 20px, 100% 100%;
+    box-shadow: var(--shadow-sm);
 }
 
 .theme-toggle {
@@ -262,6 +263,9 @@ body:has([data-testid="stSidebar"][aria-expanded="false"]) [data-testid="stStatu
 }
 
 .st-key-theme_toggle_toolbar button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     width: 34px;
     min-width: 34px;
     height: 34px;
@@ -275,6 +279,15 @@ body:has([data-testid="stSidebar"][aria-expanded="false"]) [data-testid="stStatu
     box-shadow: var(--shadow-sm);
     font-size: 0;
     line-height: 1;
+}
+
+.st-key-theme_toggle_toolbar button::before {
+    content: "";
+    display: block;
+    width: 20px;
+    height: 20px;
+    background: currentColor;
+    mask: var(--icon-dark-mode) no-repeat center / contain;
 }
 
 .st-key-theme_toggle_toolbar button span,
@@ -549,6 +562,9 @@ body:has(.st-key-knowledge_upload_drawer) [data-testid="stBottom"] {
 
 .st-key-close_knowledge_upload_drawer button,
 .st-key-close_knowledge_upload_drawer button[kind="secondary"] {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
     width: 34px !important;
     min-width: 34px !important;
     height: 34px !important;
@@ -561,6 +577,15 @@ body:has(.st-key-knowledge_upload_drawer) [data-testid="stBottom"] {
     box-shadow: none !important;
     gap: 0;
     font-size: 0 !important;
+}
+
+.st-key-close_knowledge_upload_drawer button::before {
+    content: "";
+    display: block;
+    width: 20px;
+    height: 20px;
+    background: currentColor;
+    mask: var(--icon-close) no-repeat center / contain;
 }
 
 .st-key-close_knowledge_upload_drawer button span,
@@ -848,6 +873,10 @@ body:has(.st-key-knowledge_upload_drawer) [data-testid="stBottom"] {
 }
 
 [data-testid="stSidebar"] .st-key-new_chat button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
     width: 100%;
     height: 46px;
     border: 0;
@@ -856,6 +885,16 @@ body:has(.st-key-knowledge_upload_drawer) [data-testid="stBottom"] {
     color: var(--brand-deep);
     box-shadow: 0 8px 20px rgba(44, 13, 101, 0.14);
     font-weight: 600;
+}
+
+[data-testid="stSidebar"] .st-key-new_chat button::before {
+    content: "";
+    display: block;
+    width: 18px;
+    height: 18px;
+    flex: 0 0 auto;
+    background: currentColor;
+    mask: var(--icon-comment) no-repeat center / contain;
 }
 
 [data-testid="stSidebar"] .st-key-new_chat button:hover {
@@ -1263,12 +1302,12 @@ body:has(.st-key-knowledge_upload_drawer) [data-testid="stBottom"] {
 }
 
 [data-testid="stChatInput"] button[aria-label="Upload files"]::before {
-    content: "attach_file";
-    font-family: "Material Symbols Rounded", "Material Icons", sans-serif;
-    font-size: 23px;
-    font-weight: 400;
-    font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 24;
-    line-height: 1;
+    content: "";
+    display: block;
+    width: 22px;
+    height: 22px;
+    background: currentColor;
+    mask: var(--icon-attach-file) no-repeat center / contain;
     transform: rotate(30deg);
 }
 
@@ -1485,6 +1524,10 @@ body[data-theme="dark"] .st-key-theme_toggle_toolbar button {
     background: var(--surface-raised);
     color: var(--text);
     box-shadow: none;
+}
+
+body[data-theme="dark"] .st-key-theme_toggle_toolbar button::before {
+    mask: var(--icon-light-mode) no-repeat center / contain;
 }
 
 body[data-theme="dark"] .st-key-theme_toggle_toolbar button:hover {

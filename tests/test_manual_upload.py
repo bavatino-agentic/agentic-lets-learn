@@ -409,7 +409,7 @@ class UploadReviewQueueTests(unittest.TestCase):
         self.assertNotIn("dataset_review_reason", app.session_state)
         self.assertEqual(len(app.expander), 0)
         self.assertTrue(
-            any("No pending uploads." in cap.value for cap in app.caption)
+            any("No pending integrations." in cap.value for cap in app.caption)
         )
 
     def test_approve_clears_extracted_record_section(self):

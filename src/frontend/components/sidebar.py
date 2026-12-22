@@ -68,7 +68,6 @@ def render_sidebar() -> None:
                 "Start learning",
                 use_container_width=True,
                 key="new_chat",
-                icon=":material/comment:",
             ):
                 if st.session_state.active_request:
                     stop_request()
@@ -88,7 +87,6 @@ def render_sidebar() -> None:
     with st.container(key="theme_toggle_toolbar"):
         st.button(
             "",
-            icon=":material/dark_mode:",
             key="toggle_theme",
             help="Switch theme",
         )
