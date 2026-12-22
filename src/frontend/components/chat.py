@@ -232,69 +232,14 @@ def _process_pending_question() -> None:
     st.rerun()
 
 
-def _handle_composer_uploads(uploaded_files: list) -> None:
-    staged_results = []
-    upload_category = st.session_state.get("latest_upload_category", "upload")
-    for uploaded_file in uploaded_files:
-        try:
-            response = requests.post(
-                f"{API_URL}/datasets/imports",
-                files={
-                    "file": (
-                        uploaded_file.name,
-                        uploaded_file.getvalue(),
-                        uploaded_file.type or "application/octet-stream",
-                    )
-                },
-                data={"category": upload_category},
-                timeout=180,
-            )
-        except requests.RequestException as exc:
-            issue_logger.error(
-                "Dataset upload request failed: %s", type(exc).__name__
-            )
-            staged_results.append(
-                {
-                    "filename": uploaded_file.name,
-                    "error": "Unable to reach the API.",
-                }
-            )
-        else:
-            if response.ok:
-                staged_results.append(response.json())
-                st.session_state.latest_upload_category = upload_category
-            else:
-                try:
-                    detail = response.json().get("detail")
-                except (ValueError, AttributeError):
-                    detail = None
-                staged_results.append(
-                    {
-                        "filename": uploaded_file.name,
-                        "error": detail or "Dataset extraction failed.",
-                    }
-                )
-    st.session_state.chat_upload_results = staged_results
-    st.session_state.knowledge_upload_open = True
-    st.session_state.pop("pending_dataset_imports", None)
-    st.rerun()
-
-
 def render_chat() -> None:
     _render_welcome()
     _render_messages()
     _process_pending_question()
-    submission = st.chat_input(
-        "Ask anything...",
-        accept_file="multiple",
-        file_type=["png", "jpg", "jpeg", "pdf", "txt", "csv", "md"],
-        max_upload_size=15,
-    )
+    submission = st.chat_input("Ask anything...")
     if not submission:
         return
-    prompt = submission.text.strip()
-    if submission.files:
-        _handle_composer_uploads(submission.files)
+    prompt = submission.strip()
     if prompt:
         st.session_state.chat_error = None
         save_message({"role": "user", "content": prompt})

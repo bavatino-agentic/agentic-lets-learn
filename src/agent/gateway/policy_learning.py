@@ -7,6 +7,8 @@ import re
 import threading
 from pathlib import Path
 
+from src.agent.gateway.client import parse_json_object
+
 
 ALLOWED_CATEGORIES = {"sensitive", "policy_restricted", "abusive"}
 JUDGE_CONFIDENCE_THRESHOLD = 0.95
@@ -29,11 +31,11 @@ def propose_policy_case(gateway, question: str, queue_path: Path) -> bool:
     )
     response = gateway.complete(
         messages=[{"role": "user", "content": prompt}],
-        max_tokens=260,
+        max_tokens=2048,
         temperature=0.0,
         response_format={"type": "json_object"},
     )
-    proposal = json.loads((response.choices[0].message.content or "").strip())
+    proposal = parse_json_object(response.choices[0].message.content or "")
     if proposal.get("is_policy_case") is not True:
         return False
 
@@ -61,11 +63,11 @@ def judge_policy_case(gateway, proposal: dict) -> dict:
     )
     response = gateway.complete(
         messages=[{"role": "user", "content": prompt}],
-        max_tokens=200,
+        max_tokens=2048,
         temperature=0.0,
         response_format={"type": "json_object"},
     )
-    judgment = json.loads((response.choices[0].message.content or "").strip())
+    judgment = parse_json_object(response.choices[0].message.content or "")
     confidence = judgment.get("confidence")
     reason = judgment.get("reason")
     if (

@@ -14,7 +14,7 @@
     ],
     "answer": "You're welcome! Let me know if you need anything else."
   },
-  "farewells": { 
+  "farewells": {
     "patterns": [
       "\\b(bye|goodbye|see you|see you later|take care|catch you later|have a good day|good night|goodbye for now|farewell|see you soon|later|see you around|let's Learn later|let's sleep well|Learn to you later|see you tomorrow|see you next week|hope to see you soon)\\b"
     ],
@@ -44,7 +44,25 @@
       "\\b(weather|forecast|sports score|stock price|lottery|horoscope)\\b",
       "\\b(tell me a joke|write a poem|compose a song)\\b"
     ],
-    "answer": "I can help with Let's Learn features, plans, integrations, pricing, and troubleshooting. What would you like to know about the product?"
+    "answer": "I can't sing out loud, but I can write songs, lyrics, or rhymes for you!",
+    "phrases": [
+      "if you were created in 2026, you get the current year then subtract the created year, you are 1 year old",
+      "how old are you",
+      "you are one year old",
+      "are you smart",
+      "can you sing a song",
+      "you cannot sing",
+      "can you sing"
+    ],
+    "answers": {
+      "if you were created in 2026, you get the current year then subtract the created year, you are 1 year old": "That is a logical way to calculate age! How can I assist you today?",
+      "how old are you": "I don't have an age like a human does, but I'm always here and ready to help you!",
+      "you are one year old": "Time flies! As an AI, I don't age like humans do, but I'm always here and happy to assist you.",
+      "are you smart": "I do my best to be helpful, accurate, and efficient! How can I assist you today?",
+      "can you sing a song": "I can't sing out loud, but I can write lyrics or help answer your questions! How can I assist you today?",
+      "you cannot sing": "That's true, I don't have a voice to sing! However, I can help answer your questions.",
+      "can you sing": "I can't sing out loud, but I can write songs, lyrics, or rhymes for you!"
+    }
   },
   "noise": {
     "answer": "I need a little more detail. Ask a complete question about Let's Learn."

@@ -407,6 +407,6 @@ The file is created when the application starts and is excluded from Git.
 | 503 model or endpoint not found | For Gemini, set `LLM_API_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/` and verify `LLM_MODEL`; restart the app after editing `.env`. |
 | Index builds every time | Do not delete data/index_store/ between runs |
 | Slow first startup | Normal — embedding ~30 docs takes ~30 seconds once |
-| UI changes do not take effect | Restart the Streamlit frontend on other powershell (`streamlit run src/frontend/index.py`) |
-
+| UI changes do not take effect | Restart the frontend (`streamlit run src/frontend/index.py`) |
+| APIs error | restart APis (`uvicorn src.api.conn:app --port 8000`) |
 ---
