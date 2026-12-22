@@ -1,0 +1,9 @@
+Let's Talk — Powered by Bavatino Intelligent Professional Assistant
+
+Let's Talk is an Agentic Communication Platform designed for planning work, assigning responsibilities, tracking progress, and organizing project information. It provides boards, lists, and calendar views for tasks, complete with due dates, priorities, dependencies, comments, attachments, subtasks, custom fields, and time tracking.
+
+Teams can collaborate in shared workspaces, receive real-time task notifications, connect external tools, and review reporting dashboards. Available integrations include Slack, GitHub, Jira, Salesforce, HubSpot, Zapier, Google Calendar, and Outlook Calendar, subject to the plan associated with each integration.
+
+Let's Talk offers Free, Pro, and Enterprise plans. Plan availability determines project limits, storage, integrations, security features, support, and API access.
+
+At the core of the platform is Bavatino, your Intelligent Professional Assistant. Powered by Agentic RAG, Bavatino goes beyond simple Q&A to support both your workplace delivery and daily routines. Within Let's Talk, it retrieves relevant product documentation to answer questions about features, pricing, plans, integrations, and troubleshooting—always citing the exact source document behind each response. It can explain how Let's Talk works and guide you to the right support information, while strictly respecting account boundaries: it does not directly modify workspaces, accounts, tasks, subscriptions, or integration settings. Whenever documentation does not contain an answer, Bavatino states that the information is unavailable rather than inventing a response.

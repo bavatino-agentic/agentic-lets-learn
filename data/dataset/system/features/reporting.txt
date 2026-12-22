@@ -1,0 +1,11 @@
+Let's Talk — Reporting and Analytics
+
+Reporting and analytics features are available on Pro and Enterprise plans only.
+The dashboard provides an overview of project progress, task completion rates, and team workload at a glance.
+Burndown charts show the rate of task completion over time relative to a project deadline.
+Time tracking reports aggregate logged time by task, project, team member, or date range.
+Custom reports can be built using a drag-and-drop report builder with no SQL or coding required.
+Reports can be scheduled to be emailed automatically on a daily, weekly, or monthly basis.
+Goal tracking reports show progress toward workspace-level objectives linked to individual tasks.
+Data can be exported from reports in CSV or PDF format.
+The analytics API allows Enterprise customers to pipe reporting data into their own BI tools such as Tableau or Power BI.

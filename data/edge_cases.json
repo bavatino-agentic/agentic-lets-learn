@@ -1,0 +1,52 @@
+{
+  "greetings": {
+    "patterns": [
+      "\\b(hello|hi|hey|good morning|good afternoon|good evening|good to see you|nice to meet you|how are you|how's it going)\\b",
+      "\\b(hey there|howdy|greetings)\\b",
+      "\\b(what's up|sup|yo)\\b"
+    ],
+    "answer": "Hello! I am a helpful assistant. Ask me about something."
+  },
+  "thanks": {
+    "patterns": [
+      "\\b(thanks|thank you|thank|thx|much appreciated|thanks a lot|many thanks|thanks so much|thanks very much|thanks heaps|cheers|many thanks in advance|thanks in advance|thanks for your help|thank you for your help|thanks for your support|thank you for your support|thanks for your guidance|thank you for your guidance|thanks for your feedback|thank you for your feedback|thanks for your patience|thank you for your patience)\\b",
+      "\\b(thank you kindly|thanks kindly)\\b"
+    ],
+    "answer": "You're welcome! Let me know if you need anything else."
+  },
+  "farewells": { 
+    "patterns": [
+      "\\b(bye|goodbye|see you|see you later|take care|catch you later|have a good day|good night|goodbye for now|farewell|see you soon|later|see you around|let's talk later|let's sleep well|talk to you later|see you tomorrow|see you next week|hope to see you soon)\\b"
+    ],
+    "answer": "Goodbye! I’ll be here whenever you need help with Let's Talk."
+  },
+  "motivation": {
+    "patterns": [
+      "\\b(motivate me|i need motivation|encourage me|cheer me up)\\b",
+      "\\b(i feel unmotivated|i lack motivation|i want to give up)\\b",
+      "\\b(i am tired|i'm tired|im tired|feeling exhausted|i feel drained)\\b",
+      "\\b(i am demotivated|i'm demotivated|im demotivated)\\b",
+      "\\b(i am unmotivated|i'm unmotivated|im unmotivated)\\b",
+      "\\b(i feel unmotivated|i'm feeling unmotivated|im feeling unmotivated)\\b",
+      "\\b(i feel drained|i'm feeling drained|im feeling drained)\\b"
+    ],
+    "answer": "Take it one step at a time—you do not need to solve everything at once. Start with the next clear action, and I can help you work through it."
+  },
+  "disappointment": {
+    "patterns": [
+      "\\b(disappointed|frustrated|upset|let down)\\b",
+      "\\b(this is not helpful|you did not help|that did not help|i am unhappy)\\b"
+    ],
+    "answer": "I’m sorry this response missed what you needed. Please share what was missing or rephrase the question, and I’ll try to help more precisely."
+  },
+  "off_topic": {
+    "patterns": [
+      "\\b(weather|forecast|sports score|stock price|lottery|horoscope)\\b",
+      "\\b(tell me a joke|write a poem|compose a song)\\b"
+    ],
+    "answer": "I can help with Let's Talk features, plans, integrations, pricing, and troubleshooting. What would you like to know about the product?"
+  },
+  "noise": {
+    "answer": "I need a little more detail. Ask a complete question about Let's Talk."
+  }
+}

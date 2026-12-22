@@ -1,0 +1,16 @@
+Let's Talk — Performance Issues
+
+Let's Talk is running slowly in my browser.
+Try clearing your browser cache and cookies then reload the page. Let's Talk works best in Chrome, Firefox, or Edge with the latest browser version. Disable browser extensions one by one to check if an extension is interfering. If the issue persists across browsers, check the Let's Talk status page at status.lets-talk.ai.
+
+Large projects with many tasks are loading slowly.
+Projects with more than 500 tasks can be slow to load in list view. Switch to board view or use filters to reduce the number of tasks displayed at once. Archiving completed tasks also improves performance.
+
+The mobile app is slow or crashing.
+Ensure the Let's Talk mobile app is updated to the latest version from the App Store or Google Play. Restart the app and if necessary log out and log back in. Clear the app cache from your device settings if the problem persists.
+
+Notifications are delayed.
+Notification delays are usually caused by email provider filtering or mobile push notification settings. Check that notifications are enabled for Let's Talk in your device settings. For email notifications, check your spam folder and ensure no-reply@lets-talk.ai is not being filtered.
+
+I am seeing error messages when loading the app.
+Note the error message and check the Let's Talk status page at status.lets-talk.ai for any ongoing incidents. If there are no reported incidents, contact support@lets-talk.ai with the error message, your browser version, and your operating system.

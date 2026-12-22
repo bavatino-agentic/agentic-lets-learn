@@ -1,0 +1,16 @@
+Let's Talk — Sync and Data Issues
+
+My tasks are not syncing between devices.
+Ensure you have a stable internet connection on both devices. Let's Talk syncs in real time over a WebSocket connection. If the connection drops, changes are queued and synced when the connection is restored. Force a manual refresh by pressing Ctrl+R on Windows or Cmd+R on Mac in the browser.
+
+I made changes that have disappeared.
+Changes may not have saved if your session timed out or if there was a brief connection interruption. Check the task activity log for the last recorded change. If changes are genuinely missing, contact support@lets-talk.ai with the task ID and the approximate time of the change.
+
+My Jira integration is not syncing.
+Re-authenticate the Jira integration from Workspace Settings then Integrations then Jira. If the issue persists, check that your Jira API token has not expired as Jira tokens must be regenerated periodically.
+
+My Google Calendar events are not appearing in Let's Talk.
+Disconnect and reconnect the Google Calendar integration from Settings then Integrations. Ensure you have granted Let's Talk permission to read and write calendar events. Calendar sync can take up to 15 minutes after reconnection.
+
+I deleted a task by mistake. Can I recover it?
+Deleted tasks are moved to the Trash and can be restored within 30 days. Access the Trash from the left-hand sidebar. After 30 days, deleted tasks are permanently removed and cannot be recovered.

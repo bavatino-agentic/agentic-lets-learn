@@ -1,0 +1,11 @@
+Lets Talk Free Tier — Limits and Restrictions
+
+The free tier allows up to 3 active projects and 5 team members per workspace.
+Storage is limited to 1 GB per workspace.
+Integrations with Slack and GitHub are available on the free tier.
+Jira, Salesforce, and HubSpot integrations require a Pro or Enterprise plan.
+Free tier users do not have access to analytics or reporting features.
+Priority support is not included on the free tier.
+The free tier does not support custom branding or white-labelling.
+API access is not available on the free tier.
+Free tier workspaces are subject to a data retention limit of 90 days.

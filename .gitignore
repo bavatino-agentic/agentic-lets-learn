@@ -1,0 +1,14 @@
+vscode/
+.vscode/
+.env
+venv/
+.venv/
+data/index_store/
+__pycache__/
+*.pyc
+*.jsonl
+/issue.log
+/data/chat_history*
+/data/manual_uploads.sqlite3
+/data/uploads/
+.ipynb_checkpoints/
