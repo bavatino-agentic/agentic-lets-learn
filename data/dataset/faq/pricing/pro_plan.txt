@@ -1,0 +1,13 @@
+Here is the revised version of the Pro plan overview, adapted for an **agentic AI-powered student learning platform** and aligned with your established tiers (*Free*, *Plus*, *School*, and *Enterprise*):
+
+**Let's Learn School Plan — Features and Pricing**
+
+* **Pricing:** $12 per user per month billed annually, or $15 per user per month billed monthly.
+* **Courses & participants:** Supports unlimited active courses or study projects and up to 50 students and educators per workspace.
+* **Storage:** Cloud storage is increased to 50 GB per workspace for lecture materials, study guides, and student submissions.
+* **Full integration suite:** Includes Slack, Discord, Microsoft Teams, GitHub Classroom, Google Workspace, Microsoft 365, Notion, Obsidian, Zapier, and two-way LMS syncing (Canvas, Blackboard, Moodle).
+* **Analytics & reporting:** Full access to learning overview dashboards, study pacing charts, time-on-task reports, and the no-code custom report builder.
+* **Priority support:** Educators and admins receive priority email support with a 4-hour response time during business hours.
+* **Developer access:** REST API access and real-time webhooks are included, with a rate limit of 1,000 requests per hour.
+* **Data retention:** Activity feeds, AI study histories, and revision logs have unlimited retention.
+* **Branding:** Custom institution branding and white-labelling are not available on the School plan; they are Enterprise-only features.

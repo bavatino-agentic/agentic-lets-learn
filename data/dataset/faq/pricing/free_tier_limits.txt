@@ -1,0 +1,13 @@
+Here is the revised version of the Free tier overview, adapted for an **agentic AI-powered student learning platform** and aligned with your established tiers (*Free*, *Plus*, *School*, and *Enterprise*):
+
+**Let's Learn Free Tier — Limits and Restrictions**
+
+* **Courses & study groups:** The Free tier allows up to 3 active courses or study projects and 5 participants per shared workspace.
+* **Storage limit:** Cloud storage for uploaded notes, study guides, and assignments is limited to 1 GB per workspace.
+* **Included integrations:** Google Calendar, Outlook Calendar, Slack, Discord, and GitHub Classroom integrations are available on the Free tier.
+* **Paid-tier integrations:** Note-taking apps (Notion, Obsidian) and Zapier require a **Plus** plan or higher, while LMS two-way syncing (Canvas, Blackboard, Moodle) requires a **School** or **Enterprise** plan.
+* **Reporting & analytics:** Free tier users do not have access to advanced learning analytics, time-on-task reports, or custom report builders.
+* **Support:** Priority support and dedicated account channels are not included on the Free tier.
+* **Branding:** The Free tier does not support custom institution branding or white-labelling.
+* **Developer access:** REST API access and real-time webhooks are not available on the Free tier.
+* **Data retention:** Free tier workspaces are subject to a 90-day retention limit for activity feeds, AI chat histories, and revision logs.

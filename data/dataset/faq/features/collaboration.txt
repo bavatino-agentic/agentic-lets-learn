@@ -1,0 +1,13 @@
+Here is the revised version of the feature list, tailored to an **agentic AI-powered student learning platform**:
+
+**Let's Learn — Collaboration & Agentic Learning Features**
+
+* **Real-time collaborative learning:** Multiple students—alongside their AI study agents—can work together on shared notes, assignments, and group projects simultaneously, with updates reflected instantly.
+* **Contextual @mentions:** Comments on assignments and study boards support @mentions to tag specific classmates, instructors, or AI tutors for targeted help and instant feedback.
+* **Guest access for mentors and guardians:** Invite parents, external tutors, or guest reviewers to view progress and leave comments on specific courses or projects without needing a full student account.
+* **Free guest participation:** Guest users are free and do not count toward the student or seat limit on any plan.
+* **Built-in resource sharing:** Attach study guides, worksheets, and drafts directly to assignments, or link external materials from Google Drive or Dropbox for easy reference by both students and AI assistants.
+* **Learning activity feeds:** Every assignment, study board, and course displays a complete history of revisions, AI-guided hints, comments, and milestone updates.
+* **Smart, customizable notifications:** Students and educators can tailor alerts by email, in-app, or preferred messaging platforms for specific events like upcoming deadlines, study reminders, or peer feedback.
+* **Progress and workload view:** A clear overview shows all active assignments and learning goals across subjects for each student, helping both learners and instructors spot knowledge gaps or overload early.
+* **Roles and permissions:** School or course admins can customize permissions to control what students, teaching assistants, parents, and AI agents can view, edit, or manage.

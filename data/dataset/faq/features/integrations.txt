@@ -1,0 +1,14 @@
+Here is the revised version of the integrations list, adapted for an **agentic AI-powered student learning platform**:
+
+**Let's Learn — Integrations**
+
+* **Messaging & study alerts (Slack, Discord, Teams):** Integrates with popular messaging platforms to send assignment reminders, study group updates, and AI tutor check-ins directly to dedicated class or study channels.
+* **GitHub Classroom & coding labs:** Links repositories, commits, and pull requests directly to coding assignments, automatically tracking progress and prompting the AI assistant to offer contextual code feedback when work is submitted.
+* **LMS two-way sync (Canvas, Blackboard, Moodle):** Automatically syncs syllabi, assignments, grades, and due dates between your institution's learning management system and Let's Learn. Available on School and Enterprise plans.
+* **Google Workspace & Microsoft 365:** Connects study plans and assignments directly to Google Docs, Slides, Word, and OneNote so students can draft work seamlessly with their AI study companion.
+* **Note-taking & knowledge apps (Notion, Obsidian):** Links personal knowledge bases and lecture notes directly to course topics, allowing AI agents to pull context for tailored quizzes and summaries. Available on Plus and School plans.
+* **Zapier automation:** Connects Let's Learn with over 5,000 apps to automate study workflows—such as turning new syllabus PDFs into scheduled study blocks. Available on Plus and School plans.
+* **Google Calendar & Outlook Calendar sync:** Syncs class schedules, exam dates, and AI-generated study sessions across calendars. Available on all plans, including Free.
+* **REST API for custom tools:** Enables schools and developers to build custom educational workflows or connect internal student portals. API access requires a School or Enterprise plan.
+* **Real-time webhooks:** Supports event-driven integrations for instant updates on assignment submissions, quiz completions, and learning milestones. Available on School and Enterprise plans.
+* **Centralized management:** All integrations are configured and managed from the **Integrations** section of your workspace or institution settings.

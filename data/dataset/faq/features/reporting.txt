@@ -1,0 +1,13 @@
+Here is the revised version of the reporting and analytics section, adapted for an **agentic AI-powered student learning platform**:
+
+**Let's Learn — Reporting and Analytics**
+
+* **Plan availability:** Advanced reporting and analytics features are available on School and Enterprise plans only.
+* **Learning overview dashboard:** Gives students, educators, and administrators an at-a-glance view of course progress, mastery rates, assignment completion, and AI-detected knowledge gaps.
+* **Study pacing charts:** Track lesson and assignment completion over time relative to upcoming exams or term deadlines, helping students stay on pace.
+* **Time-on-task reports:** Aggregate active study time and AI-assisted practice sessions by subject, topic, student, or date range.
+* **No-code custom report builder:** Educators and admins can build tailored learning reports using a drag-and-drop builder—no SQL or coding required.
+* **Automated progress digests:** Schedule reports to be emailed automatically on a daily, weekly, or monthly basis to students, parents, or faculty.
+* **Learning goal & competency reports:** Show progress toward curriculum standards or personal learning objectives linked directly to individual assignments and AI practice quizzes.
+* **Flexible data export:** Export grades, progress summaries, and mastery data in CSV or PDF format.
+* **Analytics API:** Allows Enterprise institutions to pipe learning and engagement data directly into their own BI or institutional research tools, such as Tableau or Power BI.

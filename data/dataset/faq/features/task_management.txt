@@ -1,0 +1,14 @@
+Here is the revised version of the task management section, adapted for an **agentic AI-powered student learning platform**:
+
+**Let's Learn — Study & Assignment Management Features**
+
+* **Flexible assignment & study tracking:** Create assignments and study tasks, assign them to students or study groups, set due dates, and track progress using boards, lists, or calendar views.
+* **Rich learning context:** Assignments can include step-by-step subtasks, attached study guides or drafts, peer/instructor comments, AI-generated hints, and custom fields (such as subject, difficulty, or rubric criteria).
+* **Study priorities:** Prioritize coursework as Urgent, High, Medium, or Low so students and AI study agents know what to focus on first.
+* **Recurring study routines:** Configure repeating tasks—such as vocabulary drills, reading check-ins, or practice quizzes—on daily, weekly, monthly, or custom schedules.
+* **Shared group ownership:** Assign multiple students to a single task so responsibilities for group projects and lab work can be shared clearly.
+* **Prerequisite & mastery dependencies:** Link assignments in sequence so students must complete foundational lessons or prerequisites before advancing to dependent modules.
+* **Built-in study timer:** Track active time-on-task and focused study sessions manually or with a running timer.
+* **Reusable lesson & project templates:** Educators can save reusable assignment structures for recurring coursework, labs, and weekly study plans.
+* **Bulk editing for instructors:** Select multiple assignments at once to update status, assigned students, or due dates in a single action.
+* **Goal & curriculum alignment:** Link individual assignments directly to course learning objectives or personal mastery goals so students can see how daily work builds toward broader outcomes.

@@ -1,0 +1,14 @@
+Here is the revised version of the billing FAQ, aligned with an **agentic AI-powered student learning platform** and consistent with the plan tiers (*Free*, *Plus*, *School*, and *Enterprise*) established in your previous sections:
+
+**Let's Learn Billing — Common Questions**
+
+* **Can I upgrade from Free to Plus or School at any time?**
+Yes. You can upgrade at any time from the **Billing** section of your account or institution settings. Your account is upgraded immediately, giving you instant access to advanced AI study agents and integrations, and you are billed on a pro-rata basis for the remainder of the current billing period.
+* **Can I downgrade to the Free plan?**
+Yes. Downgrades take effect at the end of your current billing period. If your account or school exceeds Free tier limits (such as active student seats, saved courses, or AI agent usage) at the time of downgrade, you will be asked to adjust your usage before the change is applied.
+* **Is there a free trial of the paid plans?**
+Yes. A 14-day free trial of the **Plus** plan is available without requiring a credit card. After 14 days, you can choose to subscribe or automatically revert to the Free tier—keeping your saved notes and study history intact.
+* **Do you offer discounts for non-profits or educational institutions?**
+Yes. Let's Learn offers a 50% discount for registered educational non-profits and custom grants or free pilot access to the **School** plan for accredited schools, universities, and educators. Contact `support@lets-learn.ai` with proof of status to apply.
+* **What payment methods are accepted?**
+Let's Learn accepts Visa, Mastercard, American Express, and PayPal. Purchase orders (POs) and bank transfers are available for **School** and **Enterprise** annual contracts.
