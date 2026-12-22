@@ -240,7 +240,7 @@ Judge reason and confidence remain in the queue for audit. Rejected proposals re
 \- Reviewed edits are stored in `data/feedback.jsonl` and exported into `data/dataset/system/product/reviewed_answers.txt`.
 \- The next query detects the change and refreshes the vector index, so approved corrections become retrievable without restarting the application.
 
-### Execution Instructions
+### Execution Instructions (Step-by-step)
 
 1. Configure the provider values in `.env`.
 
