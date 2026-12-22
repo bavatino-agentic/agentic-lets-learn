@@ -1,0 +1,11 @@
+Let's Talk Pro Plan — Features and Pricing
+
+The Pro plan costs $12 per user per month billed annually, or $15 per user per month billed monthly.
+Pro plan workspaces support unlimited active projects and up to 50 team members.
+Storage is increased to 50 GB per workspace on the Pro plan.
+All integrations are included: Slack, GitHub, Jira, Salesforce, HubSpot, and Zapier.
+Analytics and reporting dashboards are available on the Pro plan.
+Pro users receive priority email support with a 4-hour response time during business hours.
+API access is included on the Pro plan with a rate limit of 1,000 requests per hour.
+Data retention is unlimited on the Pro plan.
+Custom branding is not available on the Pro plan; it is an Enterprise-only feature.

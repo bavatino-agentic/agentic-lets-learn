@@ -1,0 +1,16 @@
+Let's Talk Billing — Common Questions
+
+Can I upgrade from Free to Pro at any time?
+Yes. You can upgrade at any time from the Billing section of your workspace settings. Your account is upgraded immediately and you are billed on a pro-rata basis for the remainder of the current billing period.
+
+Can I downgrade from Pro to Free?
+Yes. Downgrades take effect at the end of your current billing period. If your workspace exceeds the free tier limits at the time of downgrade, you will be asked to reduce usage before the downgrade is applied.
+
+Is there a free trial of the Pro plan?
+Yes. A 14-day free trial of the Pro plan is available without requiring a credit card. After 14 days you can choose to subscribe or revert to the free tier.
+
+Do you offer discounts for non-profits or educational institutions?
+Yes. Let's Talk offers a 50% discount for registered non-profits and a free Pro plan for accredited educational institutions. Contact support@lets-talk.ai with proof of status.
+
+What payment methods are accepted?
+Let's Talk accepts Visa, Mastercard, American Express, and PayPal. Bank transfer is available for Enterprise annual contracts only.

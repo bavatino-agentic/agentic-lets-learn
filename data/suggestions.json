@@ -1,0 +1,22 @@
+[
+  {
+    "label": "Product",
+    "question": "What is Let's Talk, and how can you help me?",
+    "category": "product"
+  },
+  {
+    "label": "Features",
+    "question": "What task management features does Let's Talk include?",
+    "category": "features"
+  },
+  {
+    "label": "Pricing",
+    "question": "What is the difference between the Free, Pro, and Enterprise plans?",
+    "category": "pricing"
+  },
+  {
+    "label": "Troubleshooting",
+    "question": "How can I troubleshoot a login issue?",
+    "category": "troubleshooting"
+  }
+]

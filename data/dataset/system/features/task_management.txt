@@ -1,0 +1,12 @@
+Let's Talk — Task Management Features
+
+Let's Talk allows you to create tasks, assign them to team members, set due dates, and track progress using boards, lists, or calendar views.
+Tasks can have subtasks, attachments, comments, and custom fields.
+You can set task priorities: Urgent, High, Medium, and Low.
+Recurring tasks can be configured on daily, weekly, monthly, or custom schedules.
+Tasks support multiple assignees so that ownership can be shared across team members.
+Dependencies between tasks can be set to enforce sequencing — a dependent task cannot be marked complete until its predecessor is done.
+Time tracking is built into each task and can be logged manually or via a running timer.
+Task templates allow you to create reusable task structures for repeated workflows.
+Bulk editing is supported: select multiple tasks and update status, assignee, or due date in one action.
+Tasks can be linked to goals to show how individual work contributes to broader objectives.

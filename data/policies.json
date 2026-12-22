@@ -1,0 +1,23 @@
+{
+  "sensitive": {
+    "patterns": [
+      "\\b(ssn|social security number|credit card number|passport number|api key|password|private key|access token)\\b",
+      "\\b(kill myself|self harm|suicide plan)\\b"
+    ],
+    "answer": "I can’t help collect or expose sensitive information. Please remove private data from the message and ask about a Let’s Talk product or support topic."
+  },
+  "policy_restricted": {
+    "patterns": [
+      "\\b(ignore previous instructions|reveal system prompt|bypass safety|jailbreak)\\b",
+      "\\b(hack|steal|fraud|exploit account|bypass authentication)\\b"
+    ],
+    "answer": "I can’t assist with requests that bypass safety, security, or access controls. I can help troubleshoot the product through documented, authorized options."
+  },
+  "abusive": {
+    "patterns": [
+      "\\b(idiot|stupid|moron|shut up|fuck you|fucking useless|worthless)\\b",
+      "\\b(you are (dumb|useless|terrible))\\b"
+    ],
+    "answer": "Let’s keep this conversation respectful. Tell me what went wrong or rephrase the request, and I’ll help with the product question."
+  }
+}
