@@ -18,34 +18,34 @@ def render_sidebar() -> None:
             unsafe_allow_html=True,
         )
         search = st.text_input(
-            "Find a learning session",
-            placeholder="Find a learning session",
+            "Find a history",
+            placeholder="Find a history",
             label_visibility="collapsed",
         )
         chats = history_call(chat_history.list_chats)
         st.markdown(
             '<div class="chat-list-heading">'
-            f"<span>My learning sessions ({len(chats)})</span></div>",
+            f"<span>My conversations ({len(chats)})</span></div>",
             unsafe_allow_html=True,
         )
-        current_chat_id = st.session_state.current_chat_id
         matching_chats = sorted(
             (
                 chat
                 for chat in chats
                 if search.casefold() in chat["title"].casefold()
             ),
-            key=lambda chat: (
-                chat["id"] == current_chat_id,
-                datetime.fromisoformat(chat["updated_at"]).timestamp(),
-            ),
+            key=lambda chat: datetime.fromisoformat(chat["updated_at"]).timestamp(),
             reverse=True,
         )
         if not matching_chats:
-            st.caption(
-                "No matching learning sessions."
+            empty_text = (
+                "No matching conversations"
                 if search
-                else "No learning sessions yet."
+                else "No conversations yet"
+            )
+            st.markdown(
+                f'<div class="chat-list-empty">{empty_text}</div>',
+                unsafe_allow_html=True,
             )
         with st.container(key="chat_history_container"):
             for chat in matching_chats:
@@ -70,10 +70,11 @@ def render_sidebar() -> None:
                     st.session_state.pending_question = None
                     st.session_state.pending_category = None
                     st.session_state.chat_error = None
+                    st.session_state.knowledge_upload_open = False
                     st.rerun()
         with st.container(key="sidebar_footer"):
             if st.button(
-                "Start learning",
+                "New conversation",
                 use_container_width=True,
                 key="new_chat",
             ):
@@ -84,6 +85,7 @@ def render_sidebar() -> None:
                 st.session_state.pending_question = None
                 st.session_state.pending_category = None
                 st.session_state.chat_error = None
+                st.session_state.knowledge_upload_open = False
                 st.rerun()
             st.markdown(
                 '<div class="sidebar-copyright">'

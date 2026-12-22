@@ -134,7 +134,9 @@ header,
         to left,
         var(--canvas) 0 66px,
         transparent 66px 100px,
-        var(--canvas) 100px
+        var(--canvas) 100px 112px,
+        transparent 112px 146px,
+        var(--canvas) 146px
     ) !important;
     pointer-events: none;
 }
@@ -192,9 +194,9 @@ body:has([data-testid="stSidebar"][aria-expanded="false"]) [data-testid="stStatu
 }
 
 .st-key-theme_toggle_toolbar button::before,
+.st-key-open_upload_popup button::before,
 .st-key-close_knowledge_upload_drawer button::before,
 [data-testid="stSidebar"] .st-key-new_chat button [data-testid="stMarkdownContainer"] p::before,
-[data-testid="stChatInput"] button[aria-label="Upload files"]::before,
 [data-testid="stSidebar"] [data-testid="stTextInput"] [data-baseweb="input"]::before {
     -webkit-mask-repeat: no-repeat;
     -webkit-mask-position: center;
@@ -204,10 +206,10 @@ body:has([data-testid="stSidebar"][aria-expanded="false"]) [data-testid="stStatu
     mask-size: contain;
 }
 
-.st-key-theme_toggle_toolbar {
+.st-key-theme_toggle_toolbar,
+.st-key-open_upload_popup {
     position: fixed !important;
     top: 17px !important;
-    right: 66px !important;
     left: auto !important;
     width: 34px !important;
     height: 34px !important;
@@ -220,7 +222,16 @@ body:has([data-testid="stSidebar"][aria-expanded="false"]) [data-testid="stStatu
     background: var(--canvas);
 }
 
-.st-key-theme_toggle_toolbar::before {
+.st-key-theme_toggle_toolbar {
+    right: 66px !important;
+}
+
+.st-key-open_upload_popup {
+    right: 112px !important;
+}
+
+.st-key-theme_toggle_toolbar::before,
+.st-key-open_upload_popup::before {
     content: "";
     position: absolute;
     top: -17px;
@@ -231,7 +242,8 @@ body:has([data-testid="stSidebar"][aria-expanded="false"]) [data-testid="stStatu
     z-index: -1;
 }
 
-.st-key-theme_toggle_toolbar > div {
+.st-key-theme_toggle_toolbar > div,
+.st-key-open_upload_popup > div {
     width: auto !important;
     height: 34px !important;
     display: flex !important;
@@ -239,7 +251,8 @@ body:has([data-testid="stSidebar"][aria-expanded="false"]) [data-testid="stStatu
     visibility: visible !important;
 }
 
-.st-key-theme_toggle_toolbar button {
+.st-key-theme_toggle_toolbar button,
+.st-key-open_upload_popup button {
     position: relative;
     display: inline-flex;
     align-items: center;
@@ -257,6 +270,13 @@ body:has([data-testid="stSidebar"][aria-expanded="false"]) [data-testid="stStatu
     box-shadow: var(--shadow-sm);
     font-size: 0;
     line-height: 1;
+    overflow: hidden;
+}
+
+.st-key-open_upload_popup button {
+    border-color: rgba(124, 58, 237, 0.38);
+    background: var(--brand-purple-soft);
+    color: var(--brand-purple);
 }
 
 .st-key-theme_toggle_toolbar button::before {
@@ -272,12 +292,32 @@ body:has([data-testid="stSidebar"][aria-expanded="false"]) [data-testid="stStatu
     mask-image: var(--icon-dark-mode);
 }
 
+.st-key-open_upload_popup button::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 19px;
+    height: 19px;
+    transform: translate(-50%, -50%) rotate(30deg);
+    background: currentColor;
+    -webkit-mask-image: var(--icon-attach-file);
+    mask-image: var(--icon-attach-file);
+}
+
 .st-key-theme_toggle_toolbar button span,
-.st-key-theme_toggle_toolbar button svg {
+.st-key-theme_toggle_toolbar button svg,
+.st-key-open_upload_popup button span,
+.st-key-open_upload_popup button svg {
     width: 20px;
     height: 20px;
     font-size: 20px;
     line-height: 20px;
+}
+
+.st-key-theme_toggle_toolbar button [data-testid="stMarkdownContainer"],
+.st-key-open_upload_popup button [data-testid="stMarkdownContainer"] {
+    display: none !important;
 }
 
 .st-key-theme_toggle_toolbar button:hover {
@@ -285,9 +325,22 @@ body:has([data-testid="stSidebar"][aria-expanded="false"]) [data-testid="stStatu
     background: var(--on-accent);
 }
 
-.st-key-theme_toggle_toolbar button:focus-visible {
+.st-key-open_upload_popup button:hover {
+    border-color: var(--brand-purple);
+    background: var(--brand-purple);
+    color: var(--on-accent);
+}
+
+.st-key-theme_toggle_toolbar button:focus-visible,
+.st-key-open_upload_popup button:focus-visible {
     outline: 2px solid var(--brand-cyan);
     outline-offset: 2px;
+}
+
+body:has(.st-key-knowledge_upload_drawer) .st-key-open_upload_popup button {
+    border-color: var(--brand-purple-hover);
+    background: var(--brand-purple);
+    color: var(--on-accent);
 }
 
 .st-key-knowledge_upload_drawer {
@@ -335,7 +388,10 @@ body:has([data-testid="stSidebar"][aria-expanded="false"]) [data-testid="stStatu
 
 .stMain:has(.st-key-knowledge_upload_drawer) :has(> .st-key-theme_toggle_toolbar),
 .st-key-theme_toggle_toolbar,
-.st-key-theme_toggle_toolbar * {
+.st-key-theme_toggle_toolbar *,
+.stMain:has(.st-key-knowledge_upload_drawer) :has(> .st-key-open_upload_popup),
+.st-key-open_upload_popup,
+.st-key-open_upload_popup * {
     filter: none !important;
 }
 
@@ -676,13 +732,18 @@ body:has(.st-key-knowledge_upload_drawer) [data-testid="stBottom"] {
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    padding: 20px 18px 14px;
+    padding: 8px 18px 14px;
+}
+
+[data-testid="stSidebarUserContent"] {
+    padding-top: 0;
 }
 
 .brand-logo-wrap {
     width: 100%;
-    margin: 2px 0 10px;
-    padding: 2px 2px 0;
+    margin: -6px 0 18px;
+    padding: 0 2px 18px;
+    border-bottom: 1px solid rgba(184, 167, 217, 0.18);
 }
 
 .brand-logo-wrap img {
@@ -750,17 +811,25 @@ body:has(.st-key-knowledge_upload_drawer) [data-testid="stBottom"] {
 }
 
 .chat-list-heading {
-    margin: 20px 2px 8px;
+    margin: -4px 2px 6px;
     color: var(--sidebar-muted);
     font: 700 12px/1.2 var(--font-display);
     letter-spacing: 0.08em;
     text-transform: uppercase;
 }
 
+.chat-list-empty {
+    margin: 2px 2px 0;
+    color: var(--sidebar-muted);
+    font-size: 12px;
+    line-height: 1.4;
+    opacity: 0.55;
+}
+
 [data-testid="stSidebar"] .st-key-chat_history_container {
     flex: 1 1 auto;
-    height: calc(100dvh - 408px);
-    max-height: calc(100dvh - 408px);
+    height: calc(100dvh - 436px);
+    max-height: calc(100dvh - 436px);
     min-height: 120px;
     margin-bottom: 0;
     padding: 0 2px 44px 0;
@@ -774,6 +843,11 @@ body:has(.st-key-knowledge_upload_drawer) [data-testid="stBottom"] {
     padding-bottom: 30px;
 }
 
+[data-testid="stSidebar"] .st-key-chat_history_container,
+[data-testid="stSidebar"] .st-key-chat_history_container [data-testid="stVerticalBlock"] {
+    gap: 2px !important;
+}
+
 [data-testid="stSidebar"] .st-key-chat_history_container [class*="st-key-history_"] {
     margin-bottom: 0 !important;
     padding-block: 0;
@@ -781,7 +855,7 @@ body:has(.st-key-knowledge_upload_drawer) [data-testid="stBottom"] {
 
 [data-testid="stSidebar"] [class*="st-key-history_"] button {
     min-height: 0;
-    padding: 7px 10px;
+    padding: 5px 10px;
     justify-content: flex-start;
     border: 1px solid transparent;
     border-radius: 10px;
@@ -853,6 +927,7 @@ body:has(.st-key-knowledge_upload_drawer) [data-testid="stBottom"] {
 
 [data-testid="stSidebar"] .st-key-new_chat button [data-testid="stIconMaterial"],
 .st-key-theme_toggle_toolbar button [data-testid="stIconMaterial"],
+.st-key-open_upload_popup button [data-testid="stIconMaterial"],
 .st-key-close_knowledge_upload_drawer button [data-testid="stIconMaterial"] {
     display: none !important;
 }
@@ -1230,7 +1305,6 @@ body:has(.st-key-knowledge_upload_drawer) [data-testid="stBottom"] {
 [data-testid="stChatInput"] {
     width: 100%;
     max-width: 760px;
-    max-height: 64px;
     box-sizing: border-box;
     margin: 0 auto;
     padding: 0;
@@ -1257,6 +1331,8 @@ body:has(.st-key-knowledge_upload_drawer) [data-testid="stBottom"] {
 
 [data-testid="stChatInput"] textarea {
     min-height: 30px;
+    max-height: 180px;
+    overflow-y: auto;
     background: transparent !important;
     color: var(--text);
     caret-color: var(--text) !important;
@@ -1267,49 +1343,9 @@ body:has(.st-key-knowledge_upload_drawer) [data-testid="stBottom"] {
     color: var(--muted);
 }
 
-[data-testid="stChatInput"] [data-testid="stChatInputFileUploadButton"] {
-    position: relative;
-    box-sizing: border-box;
-    margin-right: 8px;
-    padding-right: 8px;
-    border-right: 1px solid var(--line) !important;
-}
-
+[data-testid="stChatInput"] [data-testid="stChatInputFileUploadButton"],
 [data-testid="stChatInput"] button[aria-label="Upload files"] {
-    width: 36px;
-    min-width: 36px;
-    height: 36px;
-    min-height: 36px;
-    padding: 7px;
-    border: 0 !important;
-    border-radius: 10px;
-    background: transparent;
-    color: var(--brand-purple-light);
-    box-shadow: none;
-    transition: background 160ms ease, color 160ms ease, transform 160ms ease;
-}
-
-[data-testid="stChatInput"] button[aria-label="Upload files"] svg {
-    display: none;
-}
-
-[data-testid="stChatInput"] button[aria-label="Upload files"]::before {
-    content: "";
-    display: block;
-    width: 22px;
-    height: 22px;
-    background: currentColor;
-    -webkit-mask-image: var(--icon-attach-file);
-    mask-image: var(--icon-attach-file);
-    transform: rotate(30deg);
-}
-
-[data-testid="stChatInput"] button[aria-label="Upload files"]:hover,
-[data-testid="stChatInput"] button[aria-label="Upload files"]:focus-visible {
-    border: 0 !important; 
-    color: var(--brand-cyan);
-    filter: none;
-    transform: translateX(-1px);
+    display: none !important;
 }
 
 [data-testid="stChatInput"] button {
@@ -1424,10 +1460,6 @@ body:has(.processing-state) [data-testid="stChatInputSubmitButton"] {
     overflow: hidden !important;
 }
 
-.st-key-open_upload_popup {
-    display: none !important;
-}
-
 /* Light theme overrides for Streamlit's native widgets. */
 body[data-theme="light"] .st-key-knowledge_upload_drawer [data-testid="stWidgetLabel"],
 body[data-theme="light"] .st-key-knowledge_upload_drawer [data-testid="stWidgetLabel"] p,
@@ -1508,6 +1540,13 @@ body[data-theme="dark"] .st-key-theme_toggle_toolbar button {
     box-shadow: none;
 }
 
+body[data-theme="dark"] .st-key-open_upload_popup button {
+    border-color: rgba(167, 139, 250, 0.6);
+    background: var(--sidebar-control);
+    color: var(--on-accent);
+    box-shadow: none;
+}
+
 body[data-theme="dark"] .st-key-theme_toggle_toolbar button::before {
     -webkit-mask-image: var(--icon-light-mode);
     mask-image: var(--icon-light-mode);
@@ -1516,6 +1555,18 @@ body[data-theme="dark"] .st-key-theme_toggle_toolbar button::before {
 body[data-theme="dark"] .st-key-theme_toggle_toolbar button:hover {
     border-color: var(--brand-purple);
     background: var(--dark-control-hover);
+}
+
+body[data-theme="dark"] .st-key-open_upload_popup button:hover {
+    border-color: var(--brand-purple);
+    background: var(--sidebar-control-hover);
+    color: var(--on-accent);
+}
+
+body[data-theme="dark"]:has(.st-key-knowledge_upload_drawer) .st-key-open_upload_popup button {
+    border-color: var(--brand-cyan);
+    background: var(--brand-purple-hover);
+    color: var(--on-accent);
 }
 
 body[data-theme="dark"] .st-key-knowledge_upload_drawer {
@@ -1657,17 +1708,6 @@ body[data-theme="dark"] [data-testid="stChatInput"] {
     background: var(--surface);
 }
 
-body[data-theme="dark"] [data-testid="stChatInput"] button[aria-label="Upload files"] {
-    background: transparent;
-    color: var(--sidebar-text-soft);
-}
-
-body[data-theme="dark"] [data-testid="stChatInput"] button[aria-label="Upload files"]:hover,
-body[data-theme="dark"] [data-testid="stChatInput"] button[aria-label="Upload files"]:focus-visible {
-    background: var(--brand-purple);
-    color: var(--on-accent);
-}
-
 body[data-theme="dark"] [data-testid="stSidebar"] .st-key-new_chat button,
 body[data-theme="dark"] [data-testid="stSidebar"] .st-key-new_chat button * {
     color: var(--on-accent);
@@ -1755,12 +1795,21 @@ body[data-theme="dark"] [data-testid="stSidebar"] .st-key-new_chat button * {
         top: calc(var(--header-height) + 10px) !important;
     }
 
-    .st-key-theme_toggle_toolbar {
+    .st-key-theme_toggle_toolbar,
+    .st-key-open_upload_popup {
         top: 20px !important;
+    }
+
+    .st-key-theme_toggle_toolbar {
         right: 66px !important;
     }
 
-    .st-key-theme_toggle_toolbar::before {
+    .st-key-open_upload_popup {
+        right: 112px !important;
+    }
+
+    .st-key-theme_toggle_toolbar::before,
+    .st-key-open_upload_popup::before {
         top: -20px;
     }
 
@@ -1789,9 +1838,14 @@ body[data-theme="dark"] [data-testid="stSidebar"] .st-key-new_chat button * {
         padding: 8px 10px 10px;
     }
 
+    .brand-logo-wrap {
+        margin: -4px 0 14px;
+        padding-bottom: 14px;
+    }
+
     [data-testid="stSidebar"] .st-key-chat_history_container {
-        height: calc(100dvh - 384px);
-        max-height: calc(100dvh - 384px);
+        height: calc(100dvh - 406px);
+        max-height: calc(100dvh - 406px);
         padding-bottom: 40px;
     }
 
@@ -1816,6 +1870,10 @@ body[data-theme="dark"] [data-testid="stSidebar"] .st-key-new_chat button * {
     }
 
     .chat-list-heading {
+        font-size: 11px;
+    }
+
+    .chat-list-empty {
         font-size: 11px;
     }
 
@@ -1901,6 +1959,7 @@ body[data-theme="dark"] [data-testid="stSidebar"] .st-key-new_chat button * {
 
     [data-testid="stChatInput"] textarea {
         min-height: 34px;
+        max-height: 120px;
         font-size: 14px;
     }
 

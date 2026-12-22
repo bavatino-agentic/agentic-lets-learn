@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 from src.agent.evaluation.runner import evaluate_correctness, evaluate_retrieval
-from src.agent.gateway import AIGateway
+from src.agent.gateway import AIGateway, parse_json_object
 from src.agent.gateway.policy_learning import (
     apply_approved_policy_cases,
     queue_policy_proposal,
@@ -28,6 +28,7 @@ from src.agent.rag.edge_learning import (
     queue_edge_case_proposal,
 )
 from src.agent.rag.input_moderation import moderate_input
+from src.agent.rag.pipeline import RAGPipeline
 from src.agent.rag.retriever import Retriever
 from src.agent.rag.retriever import reciprocal_rank_fusion
 
@@ -413,6 +414,86 @@ class FeedbackTests(unittest.TestCase):
             self.assertEqual(entry["category"], "pricing")
             self.assertEqual(entry["latency_ms"], 125)
             self.assertEqual(entry["sources"], ["pricing"])
+
+    def test_parse_json_object_tolerates_extra_data_and_fences(self):
+        self.assertEqual(
+            parse_json_object('{"is_edge_case": false}\n    extra text'),
+            {"is_edge_case": False},
+        )
+        self.assertEqual(
+            parse_json_object(
+                'Here is the result:\n```json\n{"approved": true, "confidence": 0.95}\n```\nThanks.'
+            ),
+            {"approved": True, "confidence": 0.95},
+        )
+        self.assertEqual(
+            parse_json_object('{"first": 1}\n{"second": 2}'),
+            {"first": 1},
+        )
+        for bad in ("", "not json", "[1, 2, 3]"):
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    parse_json_object(bad)
+
+    def test_propose_and_judge_edge_case_tolerate_extra_data(self):
+        proposal_response = SimpleNamespace(
+            choices=[
+                SimpleNamespace(
+                    message=SimpleNamespace(
+                        content=(
+                            '```json\n'
+                            '{"category": "farewells", "phrase": "bye now", '
+                            '"is_edge_case": true, "answer": "See you soon."}\n'
+                            '```\nExtra commentary.'
+                        )
+                    )
+                )
+            ]
+        )
+        judge_response = SimpleNamespace(
+            choices=[
+                SimpleNamespace(
+                    message=SimpleNamespace(
+                        content=(
+                            '{"approved": true, "confidence": 0.95, '
+                            '"reason": "Clear farewell."}\n    trailing notes'
+                        )
+                    )
+                )
+            ]
+        )
+        client = Mock()
+        client.chat.completions.create.side_effect = [
+            proposal_response,
+            judge_response,
+        ]
+        gateway = AIGateway(client, "test-model")
+        with tempfile.TemporaryDirectory() as temp_dir:
+            queue_path = Path(temp_dir) / "proposals.jsonl"
+            queued = propose_edge_case(gateway, "Bye now!", queue_path)
+            self.assertTrue(queued)
+            entry = json.loads(queue_path.read_text(encoding="utf-8"))
+            self.assertTrue(entry["approved"])
+
+    def test_learn_suggested_edge_case_handles_invalid_model_json(self):
+        pipeline = RAGPipeline.__new__(RAGPipeline)
+        client = Mock()
+        client.chat.completions.create.return_value = SimpleNamespace(
+            choices=[SimpleNamespace(message=SimpleNamespace(content="not valid json"))]
+        )
+        pipeline.gateway = AIGateway(client, "test-model")
+
+        with unittest.mock.patch(
+            "src.agent.issue_logging.get_issue_logger"
+        ) as get_logger:
+            result = pipeline._learn_suggested_edge_case(
+                {"phrase": "test phrase", "answer": None}
+            )
+
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["confidence"], 0.0)
+        self.assertIn("couldn't learn", result["answer"])
+        get_logger.return_value.error.assert_called_once()
 
 
 if __name__ == "__main__":

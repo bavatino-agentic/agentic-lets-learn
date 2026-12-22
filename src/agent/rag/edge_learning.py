@@ -7,6 +7,8 @@ import re
 import threading
 from pathlib import Path
 
+from src.agent.gateway.client import parse_json_object
+
 ALLOWED_CATEGORIES = {
     "greetings",
     "thanks",
@@ -96,12 +98,12 @@ def propose_edge_case(
     )
     response = gateway.complete(
         messages=[{"role": "user", "content": prompt}],
-        max_tokens=300,
+        max_tokens=2048,
         temperature=0.0,
         response_format={"type": "json_object"},
     )
     content = (response.choices[0].message.content or "").strip()
-    proposal = json.loads(content)
+    proposal = parse_json_object(content)
     if proposal.get("is_edge_case") is not True:
         return False
     if suggested_answer is not None:
@@ -134,11 +136,11 @@ def judge_edge_case(gateway, question: str, proposal: dict) -> dict:
     )
     response = gateway.complete(
         messages=[{"role": "user", "content": prompt}],
-        max_tokens=220,
+        max_tokens=2048,
         temperature=0.0,
         response_format={"type": "json_object"},
     )
-    judgment = json.loads((response.choices[0].message.content or "").strip())
+    judgment = parse_json_object(response.choices[0].message.content or "")
     confidence = judgment.get("confidence")
     approved = judgment.get("approved") is True
     reason = judgment.get("reason")

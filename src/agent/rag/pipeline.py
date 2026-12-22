@@ -1,5 +1,6 @@
 """Composable end-to-end RAG pipeline."""
 
+import json
 import threading
 
 from src.agent.models.llm import get_llm_client, get_model_name
@@ -132,12 +133,21 @@ class RAGPipeline:
         }
 
     def _learn_suggested_edge_case(self, suggestion: dict) -> dict:
-        queued = propose_edge_case(
-            self.gateway,
-            suggestion["phrase"],
-            EDGE_CASE_PROPOSALS_FILE,
-            suggestion["answer"],
-        )
+        try:
+            queued = propose_edge_case(
+                self.gateway,
+                suggestion["phrase"],
+                EDGE_CASE_PROPOSALS_FILE,
+                suggestion["answer"],
+            )
+        except (json.JSONDecodeError, ValueError) as exc:
+            from src.agent.issue_logging import get_issue_logger
+
+            get_issue_logger().error(
+                "Suggested edge-case learning failed: %s",
+                type(exc).__name__,
+            )
+            queued = False
         applied = apply_approved_edge_cases(
             EDGE_CASE_PROPOSALS_FILE, EDGE_CASES_FILE
         ) if queued else 0

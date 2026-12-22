@@ -154,33 +154,6 @@ def render_browser_bridge() -> None:
                 'click', parentWin.__bavatinoThemeToggleHandler, true
             );
             doc.body.dataset.bavatinoThemeToggleBound = 'true';
-            function bindUploadPopupTrigger() {
-                if (parentWin.__bavatinoUploadPopupHandler) {
-                    doc.body.removeEventListener(
-                        'click', parentWin.__bavatinoUploadPopupHandler, true
-                    );
-                }
-                parentWin.__bavatinoUploadPopupHandler = (event) => {
-                    const uploadButton = event.target.closest?.(
-                        '[data-testid="stChatInput"] button[aria-label="Upload files"]'
-                    );
-                    if (!uploadButton) return;
-                    event.preventDefault();
-                    event.stopPropagation();
-                    event.stopImmediatePropagation();
-                    const popupButtons = [
-                        ...doc.querySelectorAll('.st-key-open_upload_popup button')
-                    ].filter(button => button.isConnected);
-                    const popupButton = popupButtons.at(-1);
-                    if (!popupButton) return;
-                    parentWin.setTimeout(() => popupButton.click(), 0);
-                };
-                doc.body.addEventListener(
-                    'click', parentWin.__bavatinoUploadPopupHandler, true
-                );
-                doc.body.dataset.bavatinoUploadPopupBound = 'true';
-            }
-            bindUploadPopupTrigger();
             function positionWelcome() {
                 if (!doc.querySelector('.main-header')) return;
                 const main = doc.querySelector('.stMain');

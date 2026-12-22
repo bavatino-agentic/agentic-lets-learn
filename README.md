@@ -27,7 +27,8 @@ lets-learn/
 │   │   └── v1/
 │   │       ├── system.txt
 │   │       └── user_template.txt
-│   └── index_store/                    <- auto-created, stores the built index
+│   ├── index_store/                    <- auto-created, stores the built index
+│   └── tts_cache/                      <- auto-created TTS cache directory
 ├── src/
 │   ├── agent/
 │   │   ├── models/                     <- LLM and local model clients
@@ -169,6 +170,23 @@ To stop: press Ctrl+C in the terminal.
 
 7. This is a retrieval-and-validation workflow, not base-model training or fine-tuning.
 
+### Text-to-speech API
+
+`POST /tts` converts text to streamed MP3 audio using Microsoft Edge TTS and
+requires an internet connection. Text is cleaned of Markdown before synthesis.
+The default voice is `en-US-AriaNeural`; `speed` ranges from `0.5` to `2.0`.
+Text is limited to 5,000 characters. For example:
+
+```powershell
+Invoke-WebRequest -Method Post -Uri http://localhost:8000/tts `
+  -ContentType 'application/json' `
+  -Body '{"text":"Hello from Bavatino","voice":"en-US-AriaNeural","speed":1.0}' `
+  -OutFile speech.mp3
+```
+
+The service sends the text to Microsoft. If the provider fails after streaming
+has started, the audio response may be incomplete.
+
 ### Manual OCR dataset uploads
 
 The Streamlit **Knowledge Uploads** panel, available from the chat composer,
@@ -227,18 +245,14 @@ flowchart LR
 
 \- Conversational edge cases are configured in `data/dataset/system/edge_cases.json`. Each category supports exact `phrases`, regular-expression `patterns`, a default `answer`, and optional per-phrase `answers`.
 \- The file is reloaded automatically when it changes, so greetings, farewells, gratitude, motivation, disappointment, noise, and off-topic responses can be updated without changing Python code.
-
 \- AI policy enforcement is configured separately in `data/dataset/system/policies.json` and executed by `src/agent/gateway/input_guard.py`.
 Provider access for RAG generation and background learning is centralized in `src/agent/gateway/client.py`.
 \- Unmatched user input is evaluated asynchronously for possible new policy patterns. Proposals are stored in `data/policy_proposals.jsonl` without the raw question, independently judged, and applied only when confidence is at least `0.95`.
-
 \- When a question has no relevant documentation, the LLM also classifies it in a background thread. Candidate conversational edge cases are deduplicated into `data/edge_case_proposals.jsonl`.
 \- A separate model-as-judge prompt validates the category, phrase fidelity, response safety, and absence of factual or account intent.
 Proposals judged valid with confidence of at least `0.90` are marked `approved: true`; the next query adds them to `data/dataset/system/edge_cases.json`.
 Judge reason and confidence remain in the queue for audit. Rejected proposals retain `approved: false`.
-
-- Users can explicitly suggest a conversational edge case with `Learn it: <phrase> => <answer>`. The answer is optional; if omitted, the model proposes one. The phrase is independently judged and applied to `edge_cases.json` immediately only after approval.
-
+\- Users can explicitly suggest a conversational edge case with `Learn it: <phrase> => <answer>`. The answer is optional; if omitted, the model proposes one. The phrase is independently judged and applied to `edge_cases.json` immediately only after approval.
 \- Low-confidence, non-noise questions are automatically deduplicated into `data/review_queue.jsonl`.
 \- A maintainer can record trusted human review decisions with `save_feedback()` in `src/agent/feedback/review.py`.
 \- Reviewed edits are stored in `data/feedback.jsonl` and exported into `data/dataset/system/product/reviewed_answers.txt`.
@@ -385,7 +399,7 @@ The file is created when the application starts and is excluded from Git.
 
 | Problem | Fix |
 | ------- | --- |
-| (genai_env) not showing | Run genai_env\Scripts\activate again |
+| (.env) not showing | Run .env\Scripts\activate again |
 | ModuleNotFoundError | Run pip install -r requirements.txt |
 | No API key found error | Check .env exists, and key has no extra spaces |
 | Browser does not open | Go to <http://localhost:8501> manually |
@@ -393,5 +407,6 @@ The file is created when the application starts and is excluded from Git.
 | 503 model or endpoint not found | For Gemini, set `LLM_API_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/` and verify `LLM_MODEL`; restart the app after editing `.env`. |
 | Index builds every time | Do not delete data/index_store/ between runs |
 | Slow first startup | Normal — embedding ~30 docs takes ~30 seconds once |
-
+| UI changes do not take effect | Restart the frontend (`streamlit run src/frontend/index.py`) |
+| APIs error | restart APis (`uvicorn src.api.conn:app --port 8000`) |
 ---

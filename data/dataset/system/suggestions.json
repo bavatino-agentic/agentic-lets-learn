@@ -1,22 +1,22 @@
 [
   {
-    "label": "Product",
-    "question": "What is Let's Learn, and how can you help me?",
+    "label": "Learning Guide",
+    "question": "How can Let's Learn and Bavatino help me organize coursework and daily study routines?",
     "category": "product"
   },
   {
-    "label": "Features",
-    "question": "What task management features does Let's Learn include?",
+    "label": "Study Features",
+    "question": "What study tracking, mastery dependencies, and knowledge-app integrations are included?",
     "category": "features"
   },
   {
-    "label": "Pricing",
-    "question": "What is the difference between the Free, Pro, and Enterprise plans?",
+    "label": "Learning Plans",
+    "question": "What course limits, storage, and study tools are included in the Free, Plus, School, and Enterprise plans?",
     "category": "pricing"
   },
   {
-    "label": "Troubleshooting",
-    "question": "How can I troubleshoot a login issue?",
+    "label": "Notes & Sync",
+    "question": "How can I fix LMS or calendar sync issues and recover deleted study notes?",
     "category": "troubleshooting"
   }
 ]
