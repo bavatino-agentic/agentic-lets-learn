@@ -19,7 +19,7 @@ except ModuleNotFoundError as exc:
         raise
 
     project_dir = Path(__file__).resolve().parent
-    venv_python = project_dir / ".genai_venv" / (
+    venv_python = project_dir / ".venv" / (
         "Scripts/python.exe" if os.name == "nt" else "bin/python"
     )
     current_python = Path(sys.executable).resolve()
