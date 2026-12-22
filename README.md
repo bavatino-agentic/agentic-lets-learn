@@ -26,7 +26,6 @@ lets-learn/
 │   │       ├── system.txt
 │   │       └── user_template.txt
 │   └── index_store/                    <- auto-created, stores the built index
-├── notebooks/                          <- optional exploration and learning notebooks
 ├── src/
 │   ├── agent/
 │   │   ├── models/                     <- LLM and local model clients
@@ -243,21 +242,21 @@ Judge reason and confidence remain in the queue for audit. Rejected proposals re
 
 ### Execution Instructions
 
-1.Configure the provider values in `.env`.
+1. Configure the provider values in `.env`.
 
-2.Build or refresh the persistent index:
+2. Build or refresh the persistent index:
 
 ```powershell
 .\.venv\Scripts\python.exe -m src.agent.rag.indexer
 ```
 
-3.Run the retrieval and answer evaluation workflow:
+3. Run the retrieval and answer evaluation workflow:
 
 ```powershell
 .\.venv\Scripts\python.exe -m src.agent.evaluation.runner
 ```
 
-4.Start the production API and UI:
+4. Start the production API and UI:
 
 ```powershell
 .\.venv\Scripts\python.exe main.py
@@ -277,7 +276,7 @@ The index automatically rebuilds when files under `data/dataset/` change. Add fa
 
 | Metric | Result | Definition |
 | --- | ---: | --- |
-| Retrieval precision / hit rate | **1.000** | Expected source document appears in the retrieved and reranked result set |
+| Retrieval precision/hit rate | **1.000** | Expected source document appears in the retrieved and reranked result set |
 | Answer correctness | **1.000** | Generated answer contains at least one expected answer phrase |
 | Retrieval misses | **0** | Cases where the expected source was not retrieved |
 | Correctness failures | **0** | Cases where the answer omitted all expected phrases |
@@ -307,7 +306,7 @@ and produce the expected factual phrases. It is a small, local regression
 baseline rather than a statistically representative quality benchmark.
 
 - Retrieval is reported as a document-level hit rate because every case has one
-  expected document; it is not mean average precision or recall at chunk level.
+  expected document; it is not mean average precision or recall at the chunk level.
 - Answer correctness is phrase containment, not semantic equivalence, factuality,
   groundedness, or citation correctness.
 - The current set contains two cases and should be expanded before using the
@@ -371,7 +370,7 @@ The application accepts any OpenAI-compatible API through these variables:
 | Collection name | COLLECTION_NAME in src/agent/settings.py |
 
 After changing documents: delete the data/index_store/chroma_db folder.
-The index will be rebuilt automatically on next launch.
+The index will be rebuilt automatically on the next launch.
 
 ---
 
@@ -390,29 +389,5 @@ The file is created when the application starts and is excluded from Git.
 | 503 model or endpoint not found | For Gemini, set `LLM_API_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/` and verify `LLM_MODEL`; restart the app after editing `.env`. |
 | Index builds every time | Do not delete data/index_store/ between runs |
 | Slow first startup | Normal — embedding ~30 docs takes ~30 seconds once |
-
----
-
-## Teaching Notebooks - using for demonstration and researching functions
-
-\- Demonstrations
-\- Data exploration
-\- Evaluation reports
-\- Experiments and debugging
-\- Human-review workflows
-
-The notebooks/ folder contains 9 step-by-step notebooks that walk through building this system from scratch, one concept at a time. Open them in Jupyter Lab or upload them to Google Colab for cloud computing
-
-**Jupyter Lab**
-Install lib and use directly
-
-```bash
-    pip install jupyterlab
-    jupyter lab
-
-```
-
-**Or upload them to Google Colab**
-URL: <https://colab.research.google.com/>
 
 ---
