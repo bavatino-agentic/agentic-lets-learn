@@ -27,7 +27,8 @@ lets-learn/
 │   │   └── v1/
 │   │       ├── system.txt
 │   │       └── user_template.txt
-│   └── index_store/                    <- auto-created, stores the built index
+│   ├── index_store/                    <- auto-created, stores the built index
+│   └── tts_cache/                      <- auto-created TTS cache directory
 ├── src/
 │   ├── agent/
 │   │   ├── models/                     <- LLM and local model clients

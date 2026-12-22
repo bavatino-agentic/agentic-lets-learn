@@ -1,10 +1,33 @@
+import os
+import subprocess
+import sys
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import Mock, patch
 
 from edge_tts.exceptions import NoAudioReceived
 from fastapi.testclient import TestClient
 
 from src.api.tts_service import LocalTTSProvider
+
+
+class TTSCacheTests(unittest.TestCase):
+    def test_cache_path_is_in_project_data_from_another_working_directory(self):
+        project_dir = Path(__file__).resolve().parents[1]
+        environment = os.environ.copy()
+        environment["PYTHONPATH"] = str(project_dir)
+        with tempfile.TemporaryDirectory() as working_dir:
+            result = subprocess.run(
+                [sys.executable, "-c", "from src.api.tts_service import CACHE_DIR; print(CACHE_DIR)"],
+                cwd=working_dir,
+                env=environment,
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(Path(result.stdout.strip()), project_dir / "data" / "tts_cache")
+            self.assertFalse((Path(working_dir) / "tts_cache").exists())
 
 
 class TTSAPITests(unittest.TestCase):

@@ -7,8 +7,8 @@ from typing import AsyncGenerator
 
 import edge_tts
 
-CACHE_DIR = Path("tts_cache")
-CACHE_DIR.mkdir(exist_ok=True)
+CACHE_DIR = Path(__file__).resolve().parents[2] / "data" / "tts_cache"
+CACHE_DIR.mkdir(parents=True, exist_ok=True)
 
 
 def clean_markdown(text: str) -> str:
