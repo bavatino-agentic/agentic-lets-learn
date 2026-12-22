@@ -5,12 +5,16 @@ Serves the RAG pipeline over HTTP.
 Run with: python main.py  (or directly: uvicorn src.api.conn:app --port 8000)
 """
 
+import asyncio
 import time
 from pathlib import Path
 import re
 
+from aiohttp import ClientError
+from edge_tts.exceptions import EdgeTTSException
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from src.agent.issue_logging import get_issue_logger
 from src.agent.feedback.review import queue_for_review
@@ -18,6 +22,7 @@ from src.agent.observability.queries import log_query
 from src.agent.ingestion import ManualUploadStore, extract_dataset_document
 from src.agent.rag_engine import get_engine
 from src.agent.settings import REVIEW_FILE
+from src.api.tts_service import clean_markdown, get_tts_provider
 from openai import APIConnectionError, APIStatusError
 from typing import Optional
 
@@ -88,7 +93,53 @@ class ImportReviewRequest(BaseModel):
     reason: str = Field(default="", max_length=2000)
 
 
+class TTSRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=5000)
+    voice: str = Field(default="en-US-AriaNeural", min_length=1, max_length=100)
+    speed: float = Field(default=1.0, ge=0.5, le=2.0)
+
+
 # ── Endpoints ─────────────────────────────────────────────────────────────────
+@app.post(
+    "/tts",
+    summary="Convert text to speech",
+    responses={200: {"content": {"audio/mpeg": {}}}},
+)
+async def text_to_speech(req: TTSRequest):
+    text = clean_markdown(req.text)
+    if not text:
+        raise HTTPException(status_code=422, detail="Text contains no speakable content.")
+
+    provider = get_tts_provider()
+    audio = None
+    try:
+        audio = provider.stream(text, req.voice, req.speed)
+        first_chunk = await anext(audio)
+    except StopAsyncIteration as exc:
+        raise HTTPException(status_code=502, detail="The TTS service returned no audio.") from exc
+    except NotImplementedError as exc:
+        issue_logger.error("Configured TTS backend is not implemented")
+        raise HTTPException(status_code=503, detail="The configured TTS backend is not available.") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="Invalid TTS voice or settings.") from exc
+    except (ClientError, EdgeTTSException, asyncio.TimeoutError) as exc:
+        issue_logger.error("TTS service failed: %s", type(exc).__name__)
+        raise HTTPException(status_code=502, detail="The TTS service is unavailable.") from exc
+
+    async def stream_audio():
+        try:
+            yield first_chunk
+            async for chunk in audio:
+                yield chunk
+        except (ClientError, EdgeTTSException, asyncio.TimeoutError) as exc:
+            issue_logger.error("TTS audio stream failed: %s", type(exc).__name__)
+            raise
+        finally:
+            await audio.aclose()
+
+    return StreamingResponse(stream_audio(), media_type=provider.media_type())
+
+
 @app.post("/query", response_model=QueryResponse, summary="Ask a question")
 def query(req: QueryRequest):
     engine = get_engine()
