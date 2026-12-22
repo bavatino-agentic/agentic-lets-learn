@@ -210,20 +210,25 @@ def render_browser_bridge() -> None:
                 if (drawer && sidebarForDrawer) {
                     const sidebarRect = sidebarForDrawer.getBoundingClientRect();
                     const left = sidebarRect.width > 0 && sidebarRect.right > 0
-                        ? sidebarRect.right : 0;
-                    const width = Math.max(parentWin.innerWidth - left, 0) + 'px';
-                    drawer.style.left = left + 'px';
-                    drawer.style.width = width;
+                        ? Math.round(sidebarRect.right) : 0;
+                    const leftPx = left + 'px';
+                    const widthPx = Math.max(parentWin.innerWidth - left, 0) + 'px';
+                    if (drawer.style.left !== leftPx) drawer.style.left = leftPx;
+                    if (drawer.style.width !== widthPx) drawer.style.width = widthPx;
                 }
             }
             const observer = new MutationObserver(alignComposerControls);
             observer.observe(doc.body, { childList: true, subtree: true });
             const resizeObserver = new ResizeObserver(alignComposerControls);
             resizeObserver.observe(doc.body);
+            const sidebarEl = doc.querySelector('[data-testid="stSidebar"]');
+            if (sidebarEl) resizeObserver.observe(sidebarEl);
+            parentWin.addEventListener('resize', alignComposerControls);
             parentWin.__stopBtnCleanup?.();
             parentWin.__stopBtnCleanup = function() {
                 observer.disconnect();
                 resizeObserver.disconnect();
+                parentWin.removeEventListener('resize', alignComposerControls);
             };
             alignComposerControls();
             parentWin.requestAnimationFrame(alignComposerControls);
