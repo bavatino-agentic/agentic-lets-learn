@@ -170,7 +170,7 @@ def _render_welcome() -> None:
         '<div class="main-header">'
             '<span class="welcome-eyebrow">Bavatino Intelligent Proffessional Assistant</span>'
             '<span class="welcome-title">Hello friend,<br>'
-                "<span>let's talk.</span></span>"
+                "<span>let's learn.</span></span>"
             "<span class=\"main-subtitle\">"
                 "Get knowledgeable, personalized, performance-driven guidance for your needs."
                 "<br>Choose a topic below to explore or start asking anything."

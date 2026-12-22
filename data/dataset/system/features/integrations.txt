@@ -1,12 +1,12 @@
-Let's Talk — Integrations
+Let's Learn — Integrations
 
-Let's Talk integrates with Slack to send task notifications, due date reminders, and status updates directly to Slack channels.
-The GitHub integration links pull requests and commits to Let's Talk tasks, automatically updating task status when a PR is merged.
-The Jira integration allows two-way syncing of issues between Jira and Let's Talk. Available on Pro and Enterprise plans only.
-Salesforce integration connects Let's Talk tasks to Salesforce opportunities and contacts. Available on Pro and Enterprise plans only.
-HubSpot integration links Let's Talk tasks to HubSpot deals and contacts. Available on Pro and Enterprise plans only.
-Zapier integration allows Let's Talk to connect with over 5,000 apps via automated workflows. Available on Pro and Enterprise plans.
+Let's Learn integrates with Slack to send task notifications, due date reminders, and status updates directly to Slack channels.
+The GitHub integration links pull requests and commits to Let's Learn tasks, automatically updating task status when a PR is merged.
+The Jira integration allows two-way syncing of issues between Jira and Let's Learn. Available on Pro and Enterprise plans only.
+Salesforce integration connects Let's Learn tasks to Salesforce opportunities and contacts. Available on Pro and Enterprise plans only.
+HubSpot integration links Let's Learn tasks to HubSpot deals and contacts. Available on Pro and Enterprise plans only.
+Zapier integration allows Let's Learn to connect with over 5,000 apps via automated workflows. Available on Pro and Enterprise plans.
 Google Calendar and Outlook Calendar sync is available on all plans including free.
-Let's Talk provides a REST API for custom integrations. API access requires a Pro or Enterprise plan.
+Let's Learn provides a REST API for custom integrations. API access requires a Pro or Enterprise plan.
 Webhooks are available on the Pro and Enterprise plans for real-time event-driven integrations.
 All integrations are managed from the Integrations section of workspace settings.

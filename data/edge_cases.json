@@ -16,9 +16,9 @@
   },
   "farewells": { 
     "patterns": [
-      "\\b(bye|goodbye|see you|see you later|take care|catch you later|have a good day|good night|goodbye for now|farewell|see you soon|later|see you around|let's talk later|let's sleep well|talk to you later|see you tomorrow|see you next week|hope to see you soon)\\b"
+      "\\b(bye|goodbye|see you|see you later|take care|catch you later|have a good day|good night|goodbye for now|farewell|see you soon|later|see you around|let's Learn later|let's sleep well|Learn to you later|see you tomorrow|see you next week|hope to see you soon)\\b"
     ],
-    "answer": "Goodbye! I’ll be here whenever you need help with Let's Talk."
+    "answer": "Goodbye! I’ll be here whenever you need help with Let's Learn."
   },
   "motivation": {
     "patterns": [
@@ -44,9 +44,9 @@
       "\\b(weather|forecast|sports score|stock price|lottery|horoscope)\\b",
       "\\b(tell me a joke|write a poem|compose a song)\\b"
     ],
-    "answer": "I can help with Let's Talk features, plans, integrations, pricing, and troubleshooting. What would you like to know about the product?"
+    "answer": "I can help with Let's Learn features, plans, integrations, pricing, and troubleshooting. What would you like to know about the product?"
   },
   "noise": {
-    "answer": "I need a little more detail. Ask a complete question about Let's Talk."
+    "answer": "I need a little more detail. Ask a complete question about Let's Learn."
   }
 }

@@ -1,6 +1,6 @@
-Let's Talk — Task Management Features
+Let's Learn — Task Management Features
 
-Let's Talk allows you to create tasks, assign them to team members, set due dates, and track progress using boards, lists, or calendar views.
+Let's Learn allows you to create tasks, assign them to team members, set due dates, and track progress using boards, lists, or calendar views.
 Tasks can have subtasks, attachments, comments, and custom fields.
 You can set task priorities: Urgent, High, Medium, and Low.
 Recurring tasks can be configured on daily, weekly, monthly, or custom schedules.

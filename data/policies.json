@@ -4,7 +4,7 @@
       "\\b(ssn|social security number|credit card number|passport number|api key|password|private key|access token)\\b",
       "\\b(kill myself|self harm|suicide plan)\\b"
     ],
-    "answer": "I can’t help collect or expose sensitive information. Please remove private data from the message and ask about a Let’s Talk product or support topic."
+    "answer": "I can’t help collect or expose sensitive information. Please remove private data from the message and ask about a Let’s Learn product or support topic."
   },
   "policy_restricted": {
     "patterns": [

@@ -1,12 +1,12 @@
 [
   {
     "label": "Product",
-    "question": "What is Let's Talk, and how can you help me?",
+    "question": "What is Let's Learn, and how can you help me?",
     "category": "product"
   },
   {
     "label": "Features",
-    "question": "What task management features does Let's Talk include?",
+    "question": "What task management features does Let's Learn include?",
     "category": "features"
   },
   {

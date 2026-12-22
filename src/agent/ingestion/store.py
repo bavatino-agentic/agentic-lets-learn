@@ -318,23 +318,28 @@ class ManualUploadStore:
             if not import_row:
                 continue
 
-            current_path = self._inside_dataset(Path(approved["output_path"]))
+            try:
+                current_path = self._inside_dataset(Path(approved["output_path"]))
+            except ValueError:
+                # The database may have been moved from another checkout or machine.
+                # Treat an old absolute path as missing and repair it to the
+                # equivalent path in the current dataset directory.
+                current_path = None
             document = json.loads(approved["document_json"])
             expected_path = self._dataset_output_path(
                 document, import_row["filename"]
             )
-            if current_path == expected_path.resolve():
+            if current_path is not None and current_path == expected_path.resolve():
                 continue
-            if not current_path.exists():
-                if expected_path.exists():
-                    connection.execute(
-                        """
-                        UPDATE approved_dataset_records
-                        SET output_path = ?
-                        WHERE record_key = ?
-                        """,
-                        (str(expected_path), approved["record_key"]),
-                    )
+            if current_path is None or not current_path.exists():
+                connection.execute(
+                    """
+                    UPDATE approved_dataset_records
+                    SET output_path = ?
+                    WHERE record_key = ?
+                    """,
+                    (str(expected_path), approved["record_key"]),
+                )
                 continue
             if expected_path.exists():
                 raise ValueError(

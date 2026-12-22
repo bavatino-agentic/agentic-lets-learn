@@ -53,7 +53,7 @@ def show_api_error(response, fallback: str) -> None:
 
 def configure_page() -> None:
     st.set_page_config(
-        page_title="Bavatino - Let's Talk",
+        page_title="Bavatino - Let's Learn",
         page_icon=FRONTEND_DIR / "assets" / "favicon_io" / "favicon-32x32.png",
         layout="wide",
         initial_sidebar_state="auto",

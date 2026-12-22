@@ -43,7 +43,8 @@ from src.agent.issue_logging import get_issue_logger
 issue_logger = get_issue_logger()
 
 # ── Load environment variables from .env ──────────────────────────────────────
-load_dotenv()
+project_dir = Path(__file__).resolve().parent
+load_dotenv(project_dir / ".env")
 
 # ── Check LLM configuration ───────────────────────────────────────────────────
 llm_base_url = os.environ.get("LLM_API_BASE_URL")
@@ -66,7 +67,7 @@ API_URL        = f"http://localhost:{API_PORT}"
 FRONTEND_URL   = f"http://localhost:{STREAMLIT_PORT}"
 
 print("\n" +"=" * 55)
-print("  Let's Talk - Agentic Communication Platform")
+print("  Let's Learn - Agentic Learning Platform")
 print("=" * 55 + "\n")
 
 def run_api():

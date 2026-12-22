@@ -250,6 +250,33 @@ class ManualUploadStoreTests(unittest.TestCase):
                 connection.close()
             self.assertEqual(repaired_path, str(migrated_path))
 
+            stale_project_path = root.parent / "old-project" / "data" / "dataset" / "upload" / "hr" / "Company Profile.txt"
+            connection = sqlite3.connect(paths[0])
+            try:
+                connection.execute(
+                    """
+                    UPDATE approved_dataset_records
+                    SET output_path = ?
+                    WHERE record_key = ?
+                    """,
+                    (str(stale_project_path), "HR-42"),
+                )
+                connection.commit()
+            finally:
+                connection.close()
+
+            ManualUploadStore(*paths)
+            connection = sqlite3.connect(paths[0])
+            try:
+                repaired_path = connection.execute(
+                    "SELECT output_path FROM approved_dataset_records "
+                    "WHERE record_key = ?",
+                    ("HR-42",),
+                ).fetchone()[0]
+            finally:
+                connection.close()
+            self.assertEqual(repaired_path, str(migrated_path))
+
     def test_sql_tool_only_answers_allowlisted_operational_questions(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

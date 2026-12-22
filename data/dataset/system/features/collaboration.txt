@@ -1,10 +1,10 @@
-Let's Talk — Collaboration Features
+Let's Learn — Collaboration Features
 
-Let's Talk supports real-time collaboration — multiple users can view and edit tasks simultaneously with changes reflected instantly.
+Let's Learn supports real-time collaboration — multiple users can view and edit tasks simultaneously with changes reflected instantly.
 Comments on tasks support @mentions to notify specific team members.
 Guest access allows external collaborators to view and comment on specific projects without being full workspace members.
 Guest users are free and do not count toward the team member limit on any plan.
-Document sharing is built into Let's Talk — attach files directly to tasks or link to external documents from Google Drive or Dropbox.
+Document sharing is built into Let's Learn — attach files directly to tasks or link to external documents from Google Drive or Dropbox.
 Activity feeds on each task and project show a full history of changes, comments, and status updates.
 Notifications can be configured per user: choose to be notified by email, in-app, or via Slack for different event types.
 Team workload view shows all tasks assigned to each team member across all projects, helping managers spot bottlenecks.

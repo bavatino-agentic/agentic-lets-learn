@@ -18,14 +18,14 @@ def render_sidebar() -> None:
             unsafe_allow_html=True,
         )
         search = st.text_input(
-            "Find a conversation",
-            placeholder="Find a conversation",
+            "Find a learning session",
+            placeholder="Find a learning session",
             label_visibility="collapsed",
         )
         chats = history_call(chat_history.list_chats)
         st.markdown(
             '<div class="chat-list-heading">'
-            f"<span>My conversations ({len(chats)})</span></div>",
+            f"<span>My learning sessions ({len(chats)})</span></div>",
             unsafe_allow_html=True,
         )
         matching_chats = [
@@ -35,9 +35,9 @@ def render_sidebar() -> None:
         ]
         if not matching_chats:
             st.caption(
-                "No matching conversations."
+                "No matching learning sessions."
                 if search
-                else "No conversations yet."
+                else "No learning sessions yet."
             )
         with st.container(key="chat_history_container"):
             for chat in matching_chats:
@@ -65,7 +65,7 @@ def render_sidebar() -> None:
                     st.rerun()
         with st.container(key="sidebar_footer"):
             if st.button(
-                "New conversation",
+                "Start learning",
                 use_container_width=True,
                 key="new_chat",
                 icon=":material/comment:",

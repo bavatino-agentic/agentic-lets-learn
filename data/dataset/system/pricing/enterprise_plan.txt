@@ -1,7 +1,7 @@
-Let's Talk Enterprise Plan — Features and Pricing
+Let's Learn Enterprise Plan — Features and Pricing
 
 Enterprise pricing is custom and based on the number of users and required features.
-Contact the sales team at sales@lets-talk.ai for a custom quote.
+Contact the sales team at sales@lets-Learn.ai for a custom quote.
 Enterprise workspaces support unlimited users and unlimited active projects.
 Storage is configurable starting at 1 TB with options to expand.
 All Pro plan features are included plus custom branding, white-labelling, SSO via SAML 2.0, and dedicated account management.

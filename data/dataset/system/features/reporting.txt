@@ -1,4 +1,4 @@
-Let's Talk — Reporting and Analytics
+Let's Learn — Reporting and Analytics
 
 Reporting and analytics features are available on Pro and Enterprise plans only.
 The dashboard provides an overview of project progress, task completion rates, and team workload at a glance.
