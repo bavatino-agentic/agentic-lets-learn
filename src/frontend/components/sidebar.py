@@ -28,17 +28,13 @@ def render_sidebar() -> None:
             f"<span>My conversations ({len(chats)})</span></div>",
             unsafe_allow_html=True,
         )
-        current_chat_id = st.session_state.current_chat_id
         matching_chats = sorted(
             (
                 chat
                 for chat in chats
                 if search.casefold() in chat["title"].casefold()
             ),
-            key=lambda chat: (
-                chat["id"] == current_chat_id,
-                datetime.fromisoformat(chat["updated_at"]).timestamp(),
-            ),
+            key=lambda chat: datetime.fromisoformat(chat["updated_at"]).timestamp(),
             reverse=True,
         )
         if not matching_chats:
@@ -74,6 +70,7 @@ def render_sidebar() -> None:
                     st.session_state.pending_question = None
                     st.session_state.pending_category = None
                     st.session_state.chat_error = None
+                    st.session_state.knowledge_upload_open = False
                     st.rerun()
         with st.container(key="sidebar_footer"):
             if st.button(
@@ -88,6 +85,7 @@ def render_sidebar() -> None:
                 st.session_state.pending_question = None
                 st.session_state.pending_category = None
                 st.session_state.chat_error = None
+                st.session_state.knowledge_upload_open = False
                 st.rerun()
             st.markdown(
                 '<div class="sidebar-copyright">'

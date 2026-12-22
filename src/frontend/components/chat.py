@@ -249,3 +249,4 @@ def render_chat() -> None:
                 unsafe_allow_html=True,
             )
         _ask_and_render(prompt)
+        st.rerun()

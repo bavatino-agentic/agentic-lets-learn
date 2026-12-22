@@ -811,7 +811,7 @@ body:has(.st-key-knowledge_upload_drawer) [data-testid="stBottom"] {
 }
 
 .chat-list-heading {
-    margin: 20px 2px 8px;
+    margin: -4px 2px 6px;
     color: var(--sidebar-muted);
     font: 700 12px/1.2 var(--font-display);
     letter-spacing: 0.08em;
@@ -843,6 +843,11 @@ body:has(.st-key-knowledge_upload_drawer) [data-testid="stBottom"] {
     padding-bottom: 30px;
 }
 
+[data-testid="stSidebar"] .st-key-chat_history_container,
+[data-testid="stSidebar"] .st-key-chat_history_container [data-testid="stVerticalBlock"] {
+    gap: 2px !important;
+}
+
 [data-testid="stSidebar"] .st-key-chat_history_container [class*="st-key-history_"] {
     margin-bottom: 0 !important;
     padding-block: 0;
@@ -850,7 +855,7 @@ body:has(.st-key-knowledge_upload_drawer) [data-testid="stBottom"] {
 
 [data-testid="stSidebar"] [class*="st-key-history_"] button {
     min-height: 0;
-    padding: 7px 10px;
+    padding: 5px 10px;
     justify-content: flex-start;
     border: 1px solid transparent;
     border-radius: 10px;
