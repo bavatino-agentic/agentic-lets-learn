@@ -1,16 +1,16 @@
 
-# Let's Talk - Agentic Communication Platform
+# Let's Learn - Agentic Learning Platform
 
 **Powered by Bavatino, an Intelligent Professional Assistant.**
 
-Bavatino is designed to bridge your professional work and everyday personal life seamlessly. Powered by an advanced Agentic Platform, Bavatino goes beyond passive chat responses to act as a proactive digital partner. Whether you are leading complex workplace projects or organizing daily personal routines, it dynamically retrieves context from documents, emails, calendars, and live sources to support information synthesis, planning, scheduling, task execution, and reporting—giving you back time and mental clarity.
+Bavatino is designed to serve as your Learning Professional and Personal Assistant, bridging structured education with everyday personal life. Powered by an advanced Agentic Platform, Bavatino goes beyond passive chat responses to act as a proactive learning and life partner. Whether you are guiding complex learning programs or organizing daily routines, it dynamically pulls context from documents, knowledge, calendars, and live sources to support instructional synthesis, planning, scheduling, task execution, and reporting—giving you time and mental clarity.
 
 ---
 
 ## Project Structure
 
 ```text
-lets-talk/
+lets-learn/
 ├── data/
 │   ├── suggestions.json                <- Welcome-screen suggestions
 │   ├── dataset/
@@ -62,7 +62,7 @@ lets-talk/
 Open a terminal (in VS Code: Terminal -> New Terminal) / PowerShell and run:
 
 ```bash
-py -m venv .venv                            # Init virtual envrionment
+py -m venv .venv                            # Init virtual environment
 .venv\Scripts\activate                      # macOS/Linux: source .venv/bin/activate
 ```
 
@@ -73,7 +73,7 @@ You should see `(.venv)` at the start of the prompt.
 ### Step 2 — Install dependencies and libraries
 
 ```bash
-py -m pip install --upgrade pip             # Upgrade new pip version
+py -m pip install --upgrade pip             # Upgrade to the latest pip version
 pip install -r requirements.txt             # This takes 3-5 minutes on first run.
 ```
 
@@ -97,7 +97,7 @@ Do not commit `.env`; use `.env.example` as the template.
 
 **Configure an AI Model-compatible LLM API (cloud or local) in `.env`**
 
-Get the LLM Model API Key from the provider and set `.evn`
+Get the LLM Model API Key from the provider and set `.env`
 
 ```text
 LLM_API_BASE_URL=https://your-ai-model-provider.example/v1
@@ -158,7 +158,7 @@ To stop: press Ctrl+C in the terminal.
 
 2. Imports formerly under `app.core` and `app.backend` now use `src.agent` and `src.api`, respectively.
 
-3. Use `src.api.conn:app` as the API entry point and `src/frontend/index.py` as the Streamlit entry point.
+3. Use `src.api.conn: app` as the API entry point and `src/frontend/index.py` as the Streamlit entry point.
 
 4. When upgrading an existing checkout, move `app/query_log.jsonl` to `data/query_log.jsonl` before removing the old `app` directory. If the destination already exists, back up or merge the files first.
 
@@ -384,7 +384,7 @@ The file is created when the application starts and is excluded from Git.
 | ------- | --- |
 | (genai_env) not showing | Run genai_env\Scripts\activate again |
 | ModuleNotFoundError | Run pip install -r requirements.txt |
-| No API key found error | Check .env exists and key has no extra spaces |
+| No API key found error | Check .env exists, and key has no extra spaces |
 | Browser does not open | Go to <http://localhost:8501> manually |
 | Port already in use | Restart machine, or change ports in main.py |
 | 503 model or endpoint not found | For Gemini, set `LLM_API_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/` and verify `LLM_MODEL`; restart the app after editing `.env`. |
@@ -393,7 +393,7 @@ The file is created when the application starts and is excluded from Git.
 
 ---
 
-## Teaching Notebooks - using for demontration and reseaching functions
+## Teaching Notebooks - using for demonstration and researching functions
 
 \- Demonstrations
 \- Data exploration
@@ -401,10 +401,10 @@ The file is created when the application starts and is excluded from Git.
 \- Experiments and debugging
 \- Human-review workflows
 
-The notebooks/ folder contains 9 step-by-step notebooks that walk through building this system from scratch, one concept at a time. Open them in Jupyter Lab or upload to Google Colab for cloud computing
+The notebooks/ folder contains 9 step-by-step notebooks that walk through building this system from scratch, one concept at a time. Open them in Jupyter Lab or upload them to Google Colab for cloud computing
 
 **Jupyter Lab**
-Instal lib and using directly
+Install lib and use directly
 
 ```bash
     pip install jupyterlab
