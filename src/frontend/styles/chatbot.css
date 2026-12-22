@@ -762,13 +762,17 @@ body:has(.st-key-knowledge_upload_drawer) [data-testid="stBottom"] {
     box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.14) !important;
 }
 
+[data-testid="stSidebar"] [data-testid="stTextInput"] [data-baseweb="input"] {
+    position: relative;
+}
+
 [data-testid="stSidebar"] [data-testid="stTextInput"] [data-baseweb="input"]::before {
     content: "";
     position: absolute;
     top: 50%;
     left: 12px;
     width: 18px;
-    height: 18px;
+    height: 22px;
     z-index: 2;
     transform: translateY(-50%);
     background: var(--sidebar-muted);
