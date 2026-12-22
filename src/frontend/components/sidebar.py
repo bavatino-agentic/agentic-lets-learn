@@ -28,11 +28,19 @@ def render_sidebar() -> None:
             f"<span>My learning sessions ({len(chats)})</span></div>",
             unsafe_allow_html=True,
         )
-        matching_chats = [
-            chat
-            for chat in chats
-            if search.casefold() in chat["title"].casefold()
-        ]
+        current_chat_id = st.session_state.current_chat_id
+        matching_chats = sorted(
+            (
+                chat
+                for chat in chats
+                if search.casefold() in chat["title"].casefold()
+            ),
+            key=lambda chat: (
+                chat["id"] == current_chat_id,
+                datetime.fromisoformat(chat["updated_at"]).timestamp(),
+            ),
+            reverse=True,
+        )
         if not matching_chats:
             st.caption(
                 "No matching learning sessions."

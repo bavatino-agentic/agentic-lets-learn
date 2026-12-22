@@ -799,7 +799,7 @@ body:has(.st-key-knowledge_upload_drawer) [data-testid="stBottom"] {
 
 [data-testid="stSidebar"] [class*="st-key-history_"] [data-testid="stBaseButton-primary"] {
     position: relative;
-    border-color: rgba(4, 180, 255, 0.5);
+    border-color: transparent;
     color: var(--on-accent);
 }
 
