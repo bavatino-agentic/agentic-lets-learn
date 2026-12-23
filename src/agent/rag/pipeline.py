@@ -1,12 +1,15 @@
 """Composable end-to-end RAG pipeline."""
 
 import json
+import re
 import threading
+from pathlib import Path
 
 from src.agent.models.llm import get_llm_client, get_model_name
 from src.agent.models.semantic import create_encoder, create_reranker
 from src.agent.feedback.review import export_approved_corrections
 from src.agent.gateway import AIGateway, guard_input
+from src.agent.ingestion import ManualUploadStore, parse_open_file_command
 from src.agent.ingestion.sql_tool import DatasetSqlTool
 from src.agent.gateway.policy_learning import (
     apply_approved_policy_cases,
@@ -34,6 +37,31 @@ from src.agent.settings import (
 )
 
 
+_OPTION_LINE_PATTERN = re.compile(
+    r"^\s*(?:[-*•]\s*)?Option:\s*(.+?)\s*$", re.IGNORECASE
+)
+
+
+def _extract_clarification_options(answer: str) -> tuple[str, list[dict]]:
+    options: list[dict] = []
+    seen: set[str] = set()
+    kept_lines: list[str] = []
+    for line in (answer or "").splitlines():
+        match = _OPTION_LINE_PATTERN.match(line)
+        if not match:
+            kept_lines.append(line)
+            continue
+        option_text = match.group(1).strip()
+        key = option_text.casefold()
+        if option_text and key not in seen:
+            seen.add(key)
+            options.append({"label": option_text, "question": option_text})
+    if len(options) < 2:
+        return answer, []
+    clean_answer = re.sub(r"\n{3,}", "\n\n", "\n".join(kept_lines)).strip()
+    return clean_answer, options[:6]
+
+
 class RAGPipeline:
     def __init__(self):
         print("Initialising RAG engine...")
@@ -43,6 +71,7 @@ class RAGPipeline:
         self.model = get_model_name()
         self.gateway = AIGateway(self.client, self.model)
         self.dataset_sql = DatasetSqlTool()
+        self.upload_store = ManualUploadStore()
         self.system_prompt, self.user_template = load_prompts()
         self.chunks, self.database, self.collection = load_or_build_index(self.encoder)
         self.retriever = Retriever(
@@ -87,11 +116,16 @@ class RAGPipeline:
         sql_answer = self.dataset_sql.answer(question)
         if sql_answer:
             return sql_answer
+        disambiguation = self._disambiguate_open_command(question)
+        if disambiguation:
+            return disambiguation
         instant_response = short_circuit_question(question)
         if instant_response:
             return instant_response
 
-        retrieved = self.retrieve(question, category)
+        retrieved = self._retrieve_for_open_command(question) or self.retrieve(
+            question, category
+        )
         if not retrieved:
             threading.Thread(
                 target=self._learn_unmatched_input,
@@ -124,13 +158,120 @@ class RAGPipeline:
             },
         ]
         answer = generate_answer(self.gateway, messages, sources)
+        clean_answer, clarification_options = _extract_clarification_options(answer)
+        if clarification_options:
+            return {
+                "answer": clean_answer,
+                "sources": [],
+                "source_links": {},
+                "clarification_options": clarification_options,
+                "ok": True,
+                "confidence": 1.0,
+                "fast_path": True,
+            }
         ok = validate_answer(answer, sources)
         return {
             "answer": answer,
             "sources": sources,
+            "source_links": self._resolve_source_links(sources),
             "ok": ok,
             "confidence": confidence_for(ok, len(retrieved)),
         }
+
+    def _resolve_source_links(self, sources: list[str]) -> dict[str, dict]:
+        links: dict[str, dict] = {}
+        seen: set[str] = set()
+        for doc_id in sources:
+            if not isinstance(doc_id, str) or doc_id in seen:
+                continue
+            seen.add(doc_id)
+            matched = self.upload_store.find_uploaded_file(doc_id)
+            if not matched:
+                continue
+            links[doc_id] = {
+                "import_id": matched["import_id"],
+                "filename": matched["filename"],
+                "record_key": matched["record_key"],
+                "title": matched["title"],
+                "media_type": matched["media_type"],
+                "url": matched["url"],
+            }
+        return links
+
+    def _disambiguate_open_command(self, question: str) -> dict | None:
+        parsed = parse_open_file_command(question)
+        if parsed is None:
+            return None
+        target, _ = parsed
+        matches = self.upload_store.find_uploaded_files(target)
+        if len(matches) <= 1:
+            return None
+        options: list[dict] = []
+        for item in matches[:6]:
+            filename = item["filename"]
+            stem = Path(filename).stem
+            title = (item.get("title") or stem).strip()
+            record_key = (item.get("record_key") or "").strip()
+            if (
+                record_key
+                and record_key.casefold() != title.casefold()
+                and record_key.casefold() != stem.casefold()
+            ):
+                label = f"{record_key} — {title} ({filename})"
+            else:
+                label = f"{title} ({filename})"
+            options.append(
+                {
+                    "label": label,
+                    "question": f"Open {filename}",
+                    "category": item.get("category") or None,
+                }
+            )
+        return {
+            "answer": (
+                f'I found multiple documents matching "{target}". '
+                "Which one would you like to open?"
+            ),
+            "sources": [],
+            "source_links": {},
+            "clarification_options": options,
+            "ok": True,
+            "confidence": 1.0,
+            "fast_path": True,
+        }
+
+    def _retrieve_for_open_command(self, question: str) -> list[dict] | None:
+        parsed = parse_open_file_command(question)
+        if parsed is None:
+            return None
+        target, _ = parsed
+        matches = self.upload_store.find_uploaded_files(target)
+        if len(matches) != 1:
+            return None
+        matched = matches[0]
+        self.refresh_knowledge()
+        target_stem = Path(matched["filename"]).stem.casefold()
+        doc_chunks = sorted(
+            (
+                chunk
+                for chunk in self.chunks
+                if chunk.get("doc_id", "").casefold() == target_stem
+            ),
+            key=lambda chunk: chunk.get("chunk_idx", 0),
+        )
+        if not doc_chunks:
+            return None
+        return [
+            {
+                "text": chunk["text"],
+                "meta": {
+                    "doc_id": chunk["doc_id"],
+                    "category": chunk.get("category", ""),
+                    "section": chunk.get("section", "document"),
+                },
+            }
+            for chunk in doc_chunks
+        ]
 
     def _learn_suggested_edge_case(self, suggestion: dict) -> dict:
         try:

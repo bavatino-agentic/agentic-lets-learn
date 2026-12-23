@@ -40,30 +40,182 @@ def render_confidence(confidence: float) -> None:
     )
 
 
-def format_answer(answer: str) -> str:
+def _normalize_source_key(value: str) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", (value or "").casefold()).strip()
+
+
+def _lookup_source_link(doc_id: str, source_links: dict[str, dict]) -> dict | None:
+    if doc_id in source_links:
+        return source_links[doc_id]
+    normalized = _normalize_source_key(doc_id)
+    if not normalized:
+        return None
+    for key, link in source_links.items():
+        if _normalize_source_key(key) == normalized:
+            return link
+    return None
+
+
+@st.cache_data(ttl=60, show_spinner=False)
+def _load_approved_source_index() -> dict[str, dict]:
+    try:
+        response = requests.get(
+            f"{API_URL}/datasets/imports",
+            params={"status": "approved"},
+            timeout=2,
+        )
+        response.raise_for_status()
+        imports = response.json().get("imports", [])
+    except (requests.RequestException, ValueError, AttributeError):
+        return {}
+    index: dict[str, dict] = {}
+    for item in imports:
+        filename = item.get("filename") or ""
+        url = item.get("file_url") or (
+            f"/datasets/imports/{item['id']}/file" if item.get("id") else ""
+        )
+        if not filename or not url:
+            continue
+        stem = re.sub(r"\.[^.]+$", "", filename)
+        link = {
+            "import_id": item.get("id", ""),
+            "filename": filename,
+            "record_key": item.get("record_key") or "",
+            "title": (item.get("extracted") or {}).get("title", stem),
+            "media_type": item.get("media_type", ""),
+            "url": url,
+        }
+        for candidate in (stem, filename, item.get("record_key", ""), link["title"]):
+            norm = _normalize_source_key(candidate)
+            if norm and norm not in index:
+                index[norm] = link
+    return index
+
+
+def _resolve_legacy_source_links(sources: list[str]) -> dict[str, dict]:
+    if not sources:
+        return {}
+    index = _load_approved_source_index()
+    if not index:
+        return {}
+    links: dict[str, dict] = {}
+    for doc_id in sources:
+        if not isinstance(doc_id, str):
+            continue
+        match = index.get(_normalize_source_key(doc_id))
+        if match:
+            links[doc_id] = match
+    return links
+
+
+def format_answer(answer: str, source_links: dict | None = None) -> str:
     escaped_currency = re.sub(r"(?<!\\)\$(?=\d)", r"\\$", answer)
+
+    def _replace_source_line(match: re.Match) -> str:
+        raw_sources = match.group(1)
+        tokens = re.findall(r"\[[^\]]+\]|[^,]+", raw_sources)
+        formatted_items: list[str] = []
+        for token in tokens:
+            item = token.strip()
+            if not item:
+                continue
+            if "](" in item:
+                if item not in formatted_items:
+                    formatted_items.append(item)
+                continue
+            display = item[1:-1].strip() if item.startswith("[") and item.endswith("]") else item
+            doc_id = display.split("|", 1)[0].strip()
+            link = _lookup_source_link(doc_id, source_links) if source_links else None
+            if link and link.get("url"):
+                url = link["url"]
+                if url.startswith("/"):
+                    url = f"{API_URL}{url}"
+                label = (link.get("record_key") or doc_id).strip()
+                safe_label = label.replace("[", r"\[").replace("]", r"\]")
+                formatted = f"[{safe_label}]({url})"
+            else:
+                formatted = doc_id
+            if formatted and formatted not in formatted_items:
+                formatted_items.append(formatted)
+        return f"*Source: {', '.join(formatted_items)}*"
+
     return re.sub(
         r"(?im)^Source:\s*(.+?)\s*$",
-        lambda match: f"*Source: {match.group(1)}*",
+        _replace_source_line,
         escaped_currency,
     )
 
 
+def _render_file_attachment(attachment: dict) -> None:
+    if not attachment or not attachment.get("url"):
+        return
+    file_url = f"{API_URL}{attachment['url']}"
+    filename = attachment.get("filename", "document")
+    media_type = attachment.get("media_type", "")
+    st.link_button(f"Open {filename} in new tab", file_url)
+    if media_type == "application/pdf":
+        st.iframe(file_url, height=560)
+    elif media_type.startswith("image/"):
+        st.image(file_url, caption=filename)
+    elif media_type.startswith("text/"):
+        try:
+            response = requests.get(file_url, timeout=10)
+            response.raise_for_status()
+            text_content = response.text
+        except requests.RequestException:
+            st.warning(f"Unable to preview {filename}. Use the link above to open it.")
+            return
+        if media_type == "text/markdown" or filename.lower().endswith(".md"):
+            st.markdown(text_content)
+        else:
+            language = "csv" if filename.lower().endswith(".csv") else "text"
+            st.code(text_content, language=language)
+
+
+def _render_clarification_options(options: list[dict], message_index: int) -> None:
+    for opt_idx, option in enumerate(options):
+        label = option.get("label") or option.get("question") or ""
+        prompt = option.get("question") or label
+        if not label or not prompt:
+            continue
+        if st.button(
+            label,
+            key=f"clarify_{message_index}_{opt_idx}",
+            use_container_width=True,
+        ):
+            st.session_state.pending_question = prompt
+            st.session_state.pending_category = option.get("category")
+            st.rerun()
+
+
 def _render_answer(data: dict) -> None:
+    attachment = data.get("file_attachment")
+    source_links = data.get("source_links") or {}
+    clarification_options = data.get("clarification_options") or []
     with st.chat_message("assistant"):
         render_response_header(data["latency_ms"])
-        st.markdown(format_answer(data["answer"]))
-        render_confidence(data["confidence"])
+        st.markdown(format_answer(data["answer"], source_links))
+        if attachment:
+            _render_file_attachment(attachment)
+        if not clarification_options:
+            render_confidence(data["confidence"])
+    meta = {
+        "sources": data["sources"],
+        "confidence": data["confidence"],
+        "latency_ms": data["latency_ms"],
+        "ok": data["ok"],
+    }
+    if attachment:
+        meta["file_attachment"] = attachment
+    if source_links:
+        meta["source_links"] = source_links
+    if clarification_options:
+        meta["clarification_options"] = clarification_options
     save_message(
         {
             "role": "assistant",
             "content": data["answer"],
-            "meta": {
-                "sources": data["sources"],
-                "confidence": data["confidence"],
-                "latency_ms": data["latency_ms"],
-                "ok": data["ok"],
-            },
+            "meta": meta,
         }
     )
 
@@ -193,7 +345,8 @@ def _render_welcome() -> None:
 
 
 def _render_messages() -> None:
-    for message in st.session_state.messages:
+    last_index = len(st.session_state.messages) - 1
+    for message_index, message in enumerate(st.session_state.messages):
         with st.chat_message(message["role"]):
             if message["role"] == "user":
                 st.markdown(
@@ -202,10 +355,22 @@ def _render_messages() -> None:
                 )
             else:
                 metadata = message.get("meta", {})
+                clarification_options = metadata.get("clarification_options") or []
                 if metadata:
                     render_response_header(metadata.get("latency_ms", 0))
-                st.markdown(format_answer(message["content"]))
-                if metadata:
+                source_links = metadata.get("source_links") or _resolve_legacy_source_links(
+                    metadata.get("sources", [])
+                )
+                st.markdown(format_answer(message["content"], source_links))
+                if metadata.get("file_attachment"):
+                    _render_file_attachment(metadata["file_attachment"])
+                if (
+                    clarification_options
+                    and message_index == last_index
+                    and not st.session_state.active_request
+                ):
+                    _render_clarification_options(clarification_options, message_index)
+                if metadata and not clarification_options:
                     render_confidence(metadata.get("confidence", 0))
     if st.session_state.chat_error:
         with st.chat_message("assistant"):

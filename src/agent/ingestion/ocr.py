@@ -6,6 +6,8 @@ import re
 
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
+from src.agent.gateway.client import parse_json_object
+
 
 class ExtractedSection(BaseModel):
     heading: str = Field(min_length=1, max_length=200)
@@ -95,16 +97,21 @@ def extract_dataset_document(
     content: bytes,
     category: str,
 ) -> ExtractedDatasetDocument:
-    """Extract a normalized document without allowing invented fields."""
+    """Extract a document into structured body sections and Q&A pairs."""
     prompt = (
-        "Extract this document into the supplied JSON schema. Preserve the source "
-        "meaning, headings, dates, questions, and answers. The supplied filename "
-        "is immutable source metadata and must be preserved exactly for upload "
-        "identity; do not derive or rename a dataset filename in the output. Do "
-        "not invent missing information. Use the filename stem as record_key only "
-        "when the document has no stable policy, form, document, or record "
-        "identifier. Split the text into coherent sections and preserve the "
-        f"selected category exactly: {category!r}. Return only JSON."
+        "Extract this document into the supplied JSON schema using the structure: "
+        "record_key, title, category, effective_date, summary, sections, and qa_pairs. "
+        "Extract ONLY the body content verbatim into coherent sections (preserving "
+        "body paragraphs, lists, and tables) and extract every question with its "
+        "answer choices in proper reading order (e.g., a., b., c., d.) into qa_pairs. "
+        "Do NOT include file/worksheet metadata, page headers, Name/Date blanks, "
+        "series/unit banners, item/book codes, page numbers, copyright/publisher lines, "
+        "or footers in summary, sections, or qa_pairs. The supplied filename is "
+        "immutable source metadata and must be preserved exactly for upload identity; "
+        "do not derive or rename a dataset filename in the output. Do not invent "
+        "missing information. Use the filename stem as record_key only when the "
+        "document has no stable policy, form, document, or record identifier. "
+        f"Preserve the selected category exactly: {category!r}. Return only JSON."
     )
     if media_type in TEXT_MEDIA_TYPES or filename.lower().endswith(
         (".txt", ".csv", ".md")
@@ -135,8 +142,12 @@ def extract_dataset_document(
                 "role": "system",
                 "content": (
                     "You are an OCR and structured-data extraction service. "
-                    "Transcribe only visible or supplied evidence and apply the JSON "
-                    "schema. Preserve the uploaded filename exactly as source metadata; "
+                    "Extract ONLY the body content verbatim into sections and "
+                    "questions/answer choices into qa_pairs, keeping proper "
+                    "reading order. Exclude all file/worksheet metadata, page "
+                    "headers, Name/Date blanks, series/unit banners, item/book "
+                    "codes, page numbers, copyright/publisher lines, and footers. "
+                    "Preserve the uploaded filename exactly as source metadata; "
                     "never change it or invent an output filename."
                 ),
             },
@@ -155,9 +166,9 @@ def extract_dataset_document(
     )
     raw = (response.choices[0].message.content or "").strip()
     try:
-        parsed = json.loads(_strip_json_fence(raw))
+        parsed = parse_json_object(raw)
         document = ExtractedDatasetDocument.model_validate(parsed)
-    except (json.JSONDecodeError, ValidationError) as exc:
+    except (json.JSONDecodeError, ValidationError, ValueError) as exc:
         raise ValueError("Gemini extraction did not match the dataset schema.") from exc
 
     document.category = category

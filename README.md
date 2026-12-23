@@ -21,7 +21,7 @@ lets-learn/
 │   │   │   ├── features/
 │   │   │   ├── product/
 │   │   │   └── troubleshooting/
-│   │   └── upload/                     <- Approved manual uploads
+│   │   └── record/                     <- Approved manual uploads
 │   │       └── <category>/<original-name>.txt
 │   ├── prompts/
 │   │   └── v1/
@@ -198,14 +198,14 @@ Gemini-compatible vision model:
 3. Produces field-level differences and stages the import in SQLite.
 4. Requires an HR reviewer to approve or reject the staged extraction.
 5. Writes approved content as section-aware text into
-   `data/dataset/upload/<category>/<original-name>.txt` and refreshes ChromaDB,
+   `data/dataset/record/<category>/<original-name>.txt` and refreshes ChromaDB,
    BGE embeddings, BM25, and reranking. The original uploaded extension is
    replaced with `.txt`; the filename stem and category are preserved.
 6. Persists approval events in `data/upload_audit.jsonl` and
    `data/manual_uploads.sqlite3`.
 
 Built-in knowledge belongs under `data/dataset/system/<category>/`. Approved
-manual uploads belong under `data/dataset/upload/<category>/`. Existing approved
+manual uploads belong under `data/dataset/record/<category>/`. Existing approved
 records using legacy locations are reconciled to this structure when the
 application starts.
 
@@ -381,7 +381,7 @@ The application accepts any OpenAI-compatible API through these variables:
 | What to change | Where |
 | -------------- | ------- |
 | System documents | Add `.txt` files under `data/dataset/system/<category>/` |
-| Uploaded documents | Use the Knowledge Uploads flow; approved files are stored under `data/dataset/upload/<category>/` |
+| Uploaded documents | Use the Knowledge Uploads flow; approved files are stored under `data/dataset/record/<category>/` |
 | Chunk size | CHUNK_SIZE in src/agent/settings.py (300 for short support documents, 600 for longer docs) |
 | Product name | product_name= in src/agent/rag/pipeline.py query() method |
 | Persona + rules | Edit data/prompts/v1/system.txt |

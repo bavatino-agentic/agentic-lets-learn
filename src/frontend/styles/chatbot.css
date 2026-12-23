@@ -162,6 +162,32 @@ header,
     pointer-events: auto;
 }
 
+[data-testid="stStatusWidget"],
+[data-testid="stStatusWidget"] label,
+[data-testid="stStatusWidget"] span,
+[data-testid="stStatusWidget"] p,
+[data-testid="stStatusWidget"] button,
+[data-testid="stStatusWidget"] button *,
+[data-testid="stStatusWidget"] [data-testid="stIconMaterial"] {
+    color: var(--brand-deep) !important;
+}
+
+[data-testid="stStatusWidget"] svg,
+[data-testid="stStatusWidget"] [data-testid="stStatusWidgetRunningIcon"] svg,
+[data-testid="stStatusWidget"] [data-testid="stStatusWidgetRunningManIcon"] {
+    color: var(--brand-purple) !important;
+    fill: currentColor !important;
+}
+
+[data-testid="stStatusWidget"] svg path:not([fill="none"]) {
+    fill: currentColor !important;
+}
+
+[data-testid="stStatusWidget"] button:hover {
+    background: var(--brand-purple-soft) !important;
+    color: var(--brand-purple) !important;
+}
+
 [data-testid="stSidebarCollapsedControl"],
 [data-testid="stExpandSidebarButton"] {
     pointer-events: auto;
@@ -489,7 +515,7 @@ body[data-theme="dark"] .st-key-knowledge_upload_drawer [data-testid="stExpander
 }
 
 .st-key-upload_primary_actions,
-.st-key-upload_review_actions {
+[class*="st-key-upload_review_actions"] {
     display: grid !important;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px;
@@ -501,51 +527,51 @@ body[data-theme="dark"] .st-key-knowledge_upload_drawer [data-testid="stExpander
     margin-bottom: 4px !important;
 }
 
-.st-key-upload_review_actions {
+[class*="st-key-upload_review_actions"] {
     position: static !important;
     width: 100% !important;
     margin: 4px 0 12px !important;
     padding: 0;
 }
 
-.st-key-upload_review_actions button {
+[class*="st-key-upload_review_actions"] button {
     min-height: 46px;
     border-radius: 10px;
     font-size: 14px;
     font-weight: 600;
 }
 
-.st-key-upload_review_actions button[kind="primary"] {
+[class*="st-key-upload_review_actions"] button[kind="primary"] {
     border-color: var(--brand-purple) !important;
     background: var(--brand-purple) !important;
     color: var(--on-accent) !important;
 }
 
-.st-key-upload_review_actions button[kind="secondary"] {
+[class*="st-key-upload_review_actions"] button[kind="secondary"] {
     border-color: var(--control-border) !important;
     background: var(--surface) !important;
     color: var(--text) !important;
 }
 
-.st-key-upload_review_actions button[kind="primary"]:hover:not(:disabled) {
+[class*="st-key-upload_review_actions"] button[kind="primary"]:hover:not(:disabled) {
     border-color: var(--brand-purple-hover) !important;
     background: var(--brand-purple-hover) !important;
     color: var(--on-accent) !important;
 }
 
-.st-key-upload_review_actions button[kind="secondary"]:hover:not(:disabled) {
+[class*="st-key-upload_review_actions"] button[kind="secondary"]:hover:not(:disabled) {
     border-color: var(--danger) !important;
     background: var(--danger-soft) !important;
     color: var(--danger-strong) !important;
 }
 
-.st-key-upload_review_actions button[kind="primary"]:hover,
-.st-key-upload_review_actions button[kind="secondary"]:hover {
+[class*="st-key-upload_review_actions"] button[kind="primary"]:hover,
+[class*="st-key-upload_review_actions"] button[kind="secondary"]:hover {
     opacity: 0.8 !important;
 }
 
 .st-key-upload_primary_actions > [data-testid="stElementContainer"],
-.st-key-upload_review_actions > [data-testid="stElementContainer"] {
+[class*="st-key-upload_review_actions"] > [data-testid="stElementContainer"] {
     min-width: 0;
     width: 100%;
 }
@@ -1191,6 +1217,56 @@ body:has(.st-key-knowledge_upload_drawer) [data-testid="stBottom"] {
     font-size: inherit;
 }
 
+[data-testid="stChatMessage"] [data-testid="stMarkdownContainer"] a {
+    color: var(--brand-purple);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+[data-testid="stChatMessage"] [data-testid="stMarkdownContainer"] a:hover {
+    color: var(--brand-purple-hover);
+}
+
+[class*="st-key-clarify_"] {
+    margin: 4px 0 0 !important;
+}
+
+[class*="st-key-clarify_"] button {
+    justify-content: flex-start !important;
+    min-height: 38px;
+    padding: 8px 12px;
+    border: 1px solid var(--control-border);
+    border-radius: 10px;
+    background: var(--surface);
+    color: var(--text);
+    text-align: left !important;
+    transition: border-color 160ms ease, background 160ms ease, color 160ms ease;
+}
+
+[class*="st-key-clarify_"] button::before {
+    content: "→";
+    margin-right: 8px;
+    color: var(--brand-purple);
+}
+
+[class*="st-key-clarify_"] button:hover {
+    border-color: var(--brand-purple);
+    background: var(--brand-purple-soft);
+    color: var(--brand-purple);
+}
+
+body[data-theme="dark"] [class*="st-key-clarify_"] button {
+    border-color: var(--dark-border);
+    background: var(--surface-raised);
+    color: var(--text);
+}
+
+body[data-theme="dark"] [class*="st-key-clarify_"] button:hover {
+    border-color: var(--brand-purple);
+    background: var(--dark-control-hover);
+    color: var(--on-accent);
+}
+
 [data-testid="stChatMessage"]:not(:has(.user-question))
 [data-testid="stMarkdownContainer"] {
     margin-bottom: 0;
@@ -1486,6 +1562,39 @@ body[data-theme="light"] .st-key-knowledge_upload_drawer [data-testid="stTextInp
     caret-color: var(--text);
 }
 
+body[data-theme="light"] .st-key-knowledge_upload_drawer [data-testid="stSelectbox"] [data-baseweb="select"] > div {
+    border: 1px solid var(--control-border) !important;
+    background: var(--surface) !important;
+    color: var(--text) !important;
+}
+
+body[data-theme="light"] .st-key-knowledge_upload_drawer [data-testid="stSelectbox"] [data-baseweb="select"] > div:focus-within {
+    border-color: var(--brand-purple) !important;
+}
+
+body[data-theme="light"] .st-key-knowledge_upload_drawer [data-testid="stSelectbox"] input,
+body[data-theme="light"] .st-key-knowledge_upload_drawer [data-testid="stSelectbox"] span,
+body[data-theme="light"] .st-key-knowledge_upload_drawer [data-testid="stSelectbox"] svg {
+    color: var(--text) !important;
+    caret-color: var(--text);
+}
+
+body[data-theme="light"] [data-baseweb="popover"] ul[role="listbox"] {
+    background: var(--surface) !important;
+    color: var(--text) !important;
+}
+
+body[data-theme="light"] [data-baseweb="popover"] li[role="option"] {
+    background: var(--surface) !important;
+    color: var(--text) !important;
+}
+
+body[data-theme="light"] [data-baseweb="popover"] li[role="option"]:hover,
+body[data-theme="light"] [data-baseweb="popover"] li[role="option"][aria-selected="true"] {
+    background: var(--brand-purple-soft) !important;
+    color: var(--brand-purple) !important;
+}
+
 body[data-theme="light"] .st-key-knowledge_upload_drawer [data-testid="stFileChip"] {
     background: var(--surface) !important;
 }
@@ -1523,6 +1632,22 @@ body[data-theme="light"] .st-key-knowledge_upload_drawer [data-testid="stFileUpl
     color: var(--muted) !important;
     font-size: 0.75rem !important;
     opacity: 1;
+}
+
+body[data-theme="light"] [data-testid="stSpinner"],
+body[data-theme="light"] [data-testid="stSpinner"] p,
+body[data-theme="light"] [data-testid="stSpinner"] span,
+body[data-theme="light"] [data-testid="stSpinner"] [data-testid="stMarkdownContainer"] {
+    color: var(--text) !important;
+}
+
+body[data-theme="light"] [data-testid="stSpinner"] i {
+    border-color: var(--line) !important;
+    border-top-color: var(--brand-purple) !important;
+}
+
+body[data-theme="light"] [data-testid="stSpinner"] svg {
+    color: var(--brand-purple) !important;
 }
 
 /* Dark theme */
@@ -1594,6 +1719,39 @@ body[data-theme="dark"] .st-key-knowledge_upload_drawer [data-testid="stTextArea
     caret-color: var(--on-accent);
 }
 
+body[data-theme="dark"] .st-key-knowledge_upload_drawer [data-testid="stSelectbox"] [data-baseweb="select"] > div {
+    border: 1px solid var(--control-strong) !important;
+    background: var(--surface-raised) !important;
+    color: var(--on-accent) !important;
+}
+
+body[data-theme="dark"] .st-key-knowledge_upload_drawer [data-testid="stSelectbox"] [data-baseweb="select"] > div:focus-within {
+    border-color: var(--brand-purple) !important;
+}
+
+body[data-theme="dark"] .st-key-knowledge_upload_drawer [data-testid="stSelectbox"] input,
+body[data-theme="dark"] .st-key-knowledge_upload_drawer [data-testid="stSelectbox"] span,
+body[data-theme="dark"] .st-key-knowledge_upload_drawer [data-testid="stSelectbox"] svg {
+    color: var(--on-accent) !important;
+    caret-color: var(--on-accent);
+}
+
+body[data-theme="dark"] [data-baseweb="popover"] ul[role="listbox"] {
+    background: var(--surface-raised) !important;
+    color: var(--text-soft) !important;
+}
+
+body[data-theme="dark"] [data-baseweb="popover"] li[role="option"] {
+    background: var(--surface-raised) !important;
+    color: var(--text-soft) !important;
+}
+
+body[data-theme="dark"] [data-baseweb="popover"] li[role="option"]:hover,
+body[data-theme="dark"] [data-baseweb="popover"] li[role="option"][aria-selected="true"] {
+    background: var(--dark-surface-hover) !important;
+    color: var(--on-accent) !important;
+}
+
 body[data-theme="dark"] .st-key-dataset_review_reason [data-baseweb="textarea"],
 body[data-theme="dark"] .st-key-dataset_review_reason [data-baseweb="base-input"],
 body[data-theme="dark"] .st-key-dataset_review_reason textarea {
@@ -1602,23 +1760,23 @@ body[data-theme="dark"] .st-key-dataset_review_reason textarea {
     color: var(--on-accent) !important;
 }
 
-body[data-theme="dark"] .st-key-upload_review_actions {
+body[data-theme="dark"] [class*="st-key-upload_review_actions"] {
     background: var(--surface);
     color: var(--text-primary) !important;
 }
 
-body[data-theme="dark"] .st-key-upload_review_actions button[kind="primary"] {
+body[data-theme="dark"] [class*="st-key-upload_review_actions"] button[kind="primary"] {
     border-color: var(--brand-cyan) !important;
     background: transparent !important;
 }
 
-body[data-theme="dark"] .st-key-upload_review_actions button[kind="secondary"] {
+body[data-theme="dark"] [class*="st-key-upload_review_actions"] button[kind="secondary"] {
     border-color:var(--brand-purple) !important;
     background: transparent !important;
     color: var(--danger-inverse) !important;
 }
 
-body[data-theme="dark"] .st-key-upload_review_actions button[kind="secondary"]:hover {
+body[data-theme="dark"] [class*="st-key-upload_review_actions"] button[kind="secondary"]:hover {
     border-color: var(--brand-purple-soft) !important;
     background: rgba(220, 38, 38, 0.14) !important;
     color: var(--danger-inverse-hover) !important;
