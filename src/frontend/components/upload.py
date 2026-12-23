@@ -80,13 +80,19 @@ def _submit_review(import_id: str, decision: str, reviewer: str) -> None:
                 else "Record rejected."
             ),
         }
-        st.session_state.pending_dataset_imports = []
-        st.session_state.chat_upload_results = []
+        remaining = [
+            item
+            for item in st.session_state.get("pending_dataset_imports", [])
+            if item.get("id") != import_id
+        ]
+        st.session_state.pending_dataset_imports = remaining
         st.session_state.pop(f"extracted_record_{import_id}", None)
         st.session_state.pop("dataset_review_reason", None)
-        st.session_state.upload_file_nonce = (
-            st.session_state.get("upload_file_nonce", 0) + 1
-        )
+        if not remaining:
+            st.session_state.chat_upload_results = []
+            st.session_state.upload_file_nonce = (
+                st.session_state.get("upload_file_nonce", 0) + 1
+            )
         if decision == "approve":
             _load_existing_categories.clear()
     else:
@@ -98,6 +104,168 @@ def _submit_review(import_id: str, decision: str, reviewer: str) -> None:
             "type": "error",
             "message": detail or "Unable to review this record.",
         }
+
+
+def _submit_batch_review(
+    import_ids: list[str], decision: str, reviewer: str
+) -> None:
+    review_reason = st.session_state.get("dataset_review_reason", "")
+    try:
+        response = requests.post(
+            f"{API_URL}/datasets/imports/review-batch",
+            json={
+                "import_ids": import_ids,
+                "decision": decision,
+                "reviewer": reviewer,
+                "reason": review_reason,
+            },
+            timeout=180,
+        )
+    except requests.RequestException as exc:
+        issue_logger.error(
+            "Dataset batch review request failed: %s", type(exc).__name__
+        )
+        st.session_state.upload_review_notice = {
+            "type": "error",
+            "message": "Unable to submit the batch review.",
+        }
+        return
+    if not response.ok:
+        try:
+            detail = response.json().get("detail")
+        except (ValueError, AttributeError):
+            detail = None
+        st.session_state.upload_review_notice = {
+            "type": "error",
+            "message": detail or "Unable to review these records.",
+        }
+        return
+
+    result = response.json()
+    results = result.get("results", [])
+    succeeded_ids = {item["import_id"] for item in results if item.get("ok")}
+    failed_items = [item for item in results if not item.get("ok")]
+
+    remaining = [
+        item
+        for item in st.session_state.get("pending_dataset_imports", [])
+        if item.get("id") not in succeeded_ids
+    ]
+    st.session_state.pending_dataset_imports = remaining
+    for import_id in succeeded_ids:
+        st.session_state.pop(f"extracted_record_{import_id}", None)
+    st.session_state.pop("dataset_review_reason", None)
+    if not remaining:
+        st.session_state.chat_upload_results = []
+        st.session_state.upload_file_nonce = (
+            st.session_state.get("upload_file_nonce", 0) + 1
+        )
+    if decision == "approve" and succeeded_ids:
+        _load_existing_categories.clear()
+
+    if failed_items:
+        reasons = "; ".join(
+            item.get("error") or "Review failed." for item in failed_items
+        )
+        st.session_state.upload_review_notice = {
+            "type": "warning" if succeeded_ids else "error",
+            "message": (
+                f"Processed {len(succeeded_ids)} of {len(results)} records "
+                f"({len(failed_items)} failed): {reasons}"
+            ),
+        }
+    elif result.get("warning"):
+        st.session_state.upload_review_notice = {
+            "type": "warning",
+            "message": result["warning"],
+        }
+    else:
+        st.session_state.upload_review_notice = {
+            "type": "success",
+            "message": (
+                f"Approved and indexed {len(succeeded_ids)} record(s)."
+                if decision == "approve"
+                else f"Rejected {len(succeeded_ids)} record(s)."
+            ),
+        }
+
+
+def _extract_uploaded_files(
+    uploaded_files: list, upload_category: str, status_slot
+) -> list[dict]:
+    results: list[dict] = []
+    total = len(uploaded_files)
+    succeeded = False
+    with status_slot.container():
+        progress_bar = st.progress(0.0) if total > 1 else None
+        status_text = st.empty()
+        for index, uploaded_file in enumerate(uploaded_files, start=1):
+            label = (
+                f"Extracting ({index}/{total}): {uploaded_file.name}..."
+                if total > 1
+                else f"Extracting {uploaded_file.name}..."
+            )
+            status_text.caption(label)
+            try:
+                response = requests.post(
+                    f"{API_URL}/datasets/imports",
+                    files={
+                        "file": (
+                            uploaded_file.name,
+                            uploaded_file.getvalue(),
+                            uploaded_file.type or "application/octet-stream",
+                        )
+                    },
+                    data={"category": upload_category},
+                    timeout=180,
+                )
+            except requests.RequestException as exc:
+                issue_logger.error(
+                    "Dataset upload request failed: %s", type(exc).__name__
+                )
+                results.append(
+                    {
+                        "filename": uploaded_file.name,
+                        "error": "Unable to reach the dataset import service.",
+                    }
+                )
+            else:
+                if response.ok:
+                    staged = response.json()
+                    succeeded = True
+                    results.append(
+                        {
+                            "filename": uploaded_file.name,
+                            "record_key": staged.get(
+                                "record_key", uploaded_file.name
+                            ),
+                            "changes": staged.get("changes", []),
+                        }
+                    )
+                else:
+                    try:
+                        detail = response.json().get("detail")
+                    except (ValueError, AttributeError):
+                        detail = None
+                    results.append(
+                        {
+                            "filename": uploaded_file.name,
+                            "error": detail or "Dataset extraction failed.",
+                        }
+                    )
+            if progress_bar is not None:
+                progress_bar.progress(index / total)
+        status_text.empty()
+
+    st.session_state.chat_upload_results = results
+    if succeeded:
+        st.session_state.latest_upload_category = upload_category
+        _load_existing_categories.clear()
+        st.session_state.upload_file_nonce = (
+            st.session_state.get("upload_file_nonce", 0) + 1
+        )
+        _load_pending_imports()
+    return results
 
 
 def _render_staging_form() -> None:
@@ -142,15 +310,24 @@ def _render_staging_form() -> None:
             or ""
         ).strip()
         file_nonce = st.session_state.get("upload_file_nonce", 0)
-        uploaded_file = st.file_uploader(
-            "Upload sources for the new knowledge",
-            type=["png", "jpg", "jpeg", "pdf", "txt", "csv", "md"],
-            key=f"dataset_upload_file_{file_nonce}",
+        uploaded_files = (
+            st.file_uploader(
+                "Upload sources for the new knowledge",
+                type=["png", "jpg", "jpeg", "pdf", "txt", "csv", "md"],
+                accept_multiple_files=True,
+                key=f"dataset_upload_file_{file_nonce}",
+            )
+            or []
+        )
+        extract_label = (
+            f"Extract ({len(uploaded_files)})"
+            if len(uploaded_files) > 1
+            else "Extract"
         )
         with st.container(key="upload_primary_actions"):
             extract_clicked = st.button(
-                "Extract",
-                disabled=uploaded_file is None or not upload_category,
+                extract_label,
+                disabled=not uploaded_files or not upload_category,
                 use_container_width=True,
                 key="stage_dataset_upload",
             )
@@ -162,41 +339,41 @@ def _render_staging_form() -> None:
         status_slot = st.empty()
         if refresh_clicked:
             _load_existing_categories.clear()
+            st.session_state.chat_upload_results = []
             with status_slot:
                 _load_pending_imports()
         if extract_clicked:
-            with status_slot:
-                with st.spinner("Running extraction..."):
-                    try:
-                        response = requests.post(
-                            f"{API_URL}/datasets/imports",
-                            files={
-                                "file": (
-                                    uploaded_file.name,
-                                    uploaded_file.getvalue(),
-                                    uploaded_file.type or "application/octet-stream",
-                                )
-                            },
-                            data={"category": upload_category},
-                            timeout=180,
-                        )
-                    except requests.RequestException as exc:
-                        issue_logger.error(
-                            "Dataset upload request failed: %s", type(exc).__name__
-                        )
-                        st.error("Unable to reach the dataset import service.")
-                    else:
-                        if response.ok:
-                            staged = response.json()
-                            st.session_state.latest_upload_category = upload_category
-                            _load_existing_categories.clear()
-                            st.success(
-                                f"Staged {staged['record_key']} with "
-                                f"{len(staged['changes'])} field change(s)."
-                            )
-                            _load_pending_imports()
-                        else:
-                            show_api_error(response, "Dataset extraction failed.")
+            _extract_uploaded_files(
+                uploaded_files, upload_category, status_slot
+            )
+            st.rerun()
+
+
+def _render_extracted_record_details(selected: dict) -> None:
+    extracted = selected["extracted"]
+    if selected.get("filename"):
+        file_url = f"{API_URL}/datasets/imports/{selected['id']}/file"
+        st.link_button(
+            f"Open original file ({selected['filename']})", file_url
+        )
+    st.markdown(f"**Title:** {extracted.get('title', '')}")
+    record_name = selected.get("record_key") or extracted.get("record_key", "")
+    if record_name:
+        st.markdown(f"**Record:** {record_name}")
+    st.markdown(f"**Category:** {extracted.get('category', '')}")
+    if extracted.get("effective_date"):
+        st.markdown(f"**Effective date:** {extracted['effective_date']}")
+    if extracted.get("summary"):
+        st.markdown(f"**Summary:** {extracted['summary']}")
+    for section in extracted.get("sections", []):
+        st.markdown(f"**{section.get('heading', 'Section')}**")
+        st.write(section.get("content", ""))
+    if extracted.get("qa_pairs"):
+        st.markdown("**Questions and answers**")
+        for pair in extracted["qa_pairs"]:
+            st.markdown(f"**Q:** {pair.get('question', '')}")
+            if pair.get("answer"):
+                st.markdown(f"**A:** {pair.get('answer', '')}")
 
 
 def _render_review_queue(review_slot) -> None:
@@ -205,59 +382,101 @@ def _render_review_queue(review_slot) -> None:
         review_slot.caption("No pending integrations.")
         return
 
-    selected = max(pending_imports, key=lambda item: item.get("created_at", ""))
+    ordered_imports = sorted(
+        pending_imports,
+        key=lambda item: item.get("created_at", ""),
+        reverse=True,
+    )
     reviewer = getpass.getuser()
-    extracted = selected["extracted"]
-    with review_slot.container(key=f"upload_review_card_{selected['id']}"):
-        with st.expander(
-            "Extracted record",
-            expanded=False,
-            key=f"extracted_record_{selected['id']}",
-        ):
-            if selected.get("filename"):
-                file_url = f"{API_URL}/datasets/imports/{selected['id']}/file"
-                st.link_button(
-                    f"Open original file ({selected['filename']})", file_url
+    if len(ordered_imports) == 1:
+        selected = ordered_imports[0]
+        with review_slot.container(key=f"upload_review_card_{selected['id']}"):
+            with st.expander(
+                "Extracted record",
+                expanded=False,
+                key=f"extracted_record_{selected['id']}",
+            ):
+                _render_extracted_record_details(selected)
+            st.caption(f"Reviewing as **{reviewer}**")
+            st.text_area(
+                "Review note",
+                key="dataset_review_reason",
+                height=70,
+            )
+            with st.container(key=f"upload_review_actions_{selected['id']}"):
+                st.button(
+                    "Approve",
+                    type="primary",
+                    use_container_width=True,
+                    key=f"approve_import_{selected['id']}",
+                    on_click=_submit_review,
+                    args=(selected["id"], "approve", reviewer),
                 )
-            st.markdown(f"**Title:** {extracted.get('title', '')}")
-            record_name = selected.get("record_key") or extracted.get("record_key", "")
-            if record_name:
-                st.markdown(f"**Record:** {record_name}")
-            st.markdown(f"**Category:** {extracted.get('category', '')}")
-            if extracted.get("effective_date"):
-                st.markdown(f"**Effective date:** {extracted['effective_date']}")
-            if extracted.get("summary"):
-                st.markdown(f"**Summary:** {extracted['summary']}")
-            for section in extracted.get("sections", []):
-                st.markdown(f"**{section.get('heading', 'Section')}**")
-                st.write(section.get("content", ""))
-            if extracted.get("qa_pairs"):
-                st.markdown("**Questions and answers**")
-                for pair in extracted["qa_pairs"]:
-                    st.markdown(f"**Q:** {pair.get('question', '')}")
-                    st.markdown(f"**A:** {pair.get('answer', '')}")
-        st.caption(f"Reviewing as **{reviewer}**")
+                st.button(
+                    "Reject",
+                    use_container_width=True,
+                    key=f"reject_import_{selected['id']}",
+                    on_click=_submit_review,
+                    args=(selected["id"], "reject", reviewer),
+                )
+        return
+
+    import_ids = [item["id"] for item in ordered_imports]
+    with review_slot.container(key="upload_review_queue"):
+        st.caption(
+            f"{len(ordered_imports)} pending integrations · Reviewing as **{reviewer}**"
+        )
         st.text_area(
             "Review note",
             key="dataset_review_reason",
             height=70,
         )
-        with st.container(key=f"upload_review_actions_{selected['id']}"):
+        with st.container(key="upload_review_actions_batch"):
             st.button(
-                "Approve",
+                f"Approve all ({len(ordered_imports)})",
                 type="primary",
                 use_container_width=True,
-                key=f"approve_import_{selected['id']}",
-                on_click=_submit_review,
-                args=(selected["id"], "approve", reviewer),
+                key="approve_all_imports",
+                on_click=_submit_batch_review,
+                args=(import_ids, "approve", reviewer),
             )
             st.button(
-                "Reject",
+                f"Reject all ({len(ordered_imports)})",
                 use_container_width=True,
-                key=f"reject_import_{selected['id']}",
-                on_click=_submit_review,
-                args=(selected["id"], "reject", reviewer),
+                key="reject_all_imports",
+                on_click=_submit_batch_review,
+                args=(import_ids, "reject", reviewer),
             )
+        for item in ordered_imports:
+            with st.container(key=f"upload_review_card_{item['id']}"):
+                label = (
+                    item.get("filename")
+                    or item.get("record_key")
+                    or item["extracted"].get("title")
+                    or item["id"]
+                )
+                with st.expander(
+                    f"Extracted record — {label}",
+                    expanded=False,
+                    key=f"extracted_record_{item['id']}",
+                ):
+                    _render_extracted_record_details(item)
+                with st.container(key=f"upload_review_actions_{item['id']}"):
+                    st.button(
+                        "Approve",
+                        type="primary",
+                        use_container_width=True,
+                        key=f"approve_import_{item['id']}",
+                        on_click=_submit_review,
+                        args=(item["id"], "approve", reviewer),
+                    )
+                    st.button(
+                        "Reject",
+                        use_container_width=True,
+                        key=f"reject_import_{item['id']}",
+                        on_click=_submit_review,
+                        args=(item["id"], "reject", reviewer),
+                    )
 
 
 def render_upload_popup() -> None:
@@ -296,7 +515,8 @@ def render_upload_popup() -> None:
                         st.warning(notice["message"])
                     else:
                         st.success(notice["message"])
-                for staged in staged_results:
+                if len(staged_results) == 1:
+                    staged = staged_results[0]
                     if staged.get("error"):
                         st.error(f"{staged['filename']}: {staged['error']}")
                     else:
@@ -304,6 +524,36 @@ def render_upload_popup() -> None:
                             f"Staged {staged.get('record_key', staged.get('filename', 'record'))} "
                             f"with {len(staged.get('changes', []))} field change(s)."
                         )
+                elif len(staged_results) > 1:
+                    ok_items = [
+                        item for item in staged_results if not item.get("error")
+                    ]
+                    err_items = [
+                        item for item in staged_results if item.get("error")
+                    ]
+                    if ok_items and not err_items:
+                        total_changes = sum(
+                            len(item.get("changes", [])) for item in ok_items
+                        )
+                        names = ", ".join(
+                            item.get("record_key")
+                            or item.get("filename", "record")
+                            for item in ok_items
+                        )
+                        st.success(
+                            f"Staged {len(ok_items)} files "
+                            f"({total_changes} field change(s)): {names}"
+                        )
+                    elif ok_items and err_items:
+                        st.warning(
+                            f"Staged {len(ok_items)} of {len(staged_results)} files "
+                            f"({len(err_items)} failed)."
+                        )
+                        for item in err_items:
+                            st.error(f"{item['filename']}: {item['error']}")
+                    else:
+                        for item in err_items:
+                            st.error(f"{item['filename']}: {item['error']}")
         else:
             notice_slot.empty()
         _render_staging_form()

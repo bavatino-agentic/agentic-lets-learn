@@ -841,7 +841,9 @@ def render_dataset_document(document: dict) -> str:
     if document.get("qa_pairs"):
         lines.extend(["", "## Questions and answers"])
         for pair in document["qa_pairs"]:
-            lines.extend(["", f"Q: {pair['question']}", f"A: {pair['answer']}"])
+            lines.extend(["", f"Q: {pair['question']}"])
+            if pair.get("answer"):
+                lines.append(f"A: {pair['answer']}")
     return "\n".join(lines).strip() + "\n"
 
 

@@ -149,6 +149,139 @@ class ManualUploadOCRTests(unittest.TestCase):
             content[1]["image_url"]["url"].startswith("data:image/png;base64,")
         )
 
+    def test_extraction_normalizes_null_fields_empty_headings_and_open_ended_qa(self):
+        payload = {
+            "record_key": "  ",
+            "title": "Worksheet Title",
+            "category": None,
+            "effective_date": "",
+            "summary": None,
+            "sections": [{"heading": "", "content": "Body text."}],
+            "qa_pairs": [{"question": "4. Write your thoughts.", "answer": ""}],
+        }
+        gateway = Mock()
+        gateway.complete.return_value = SimpleNamespace(
+            choices=[
+                SimpleNamespace(
+                    finish_reason="stop",
+                    message=SimpleNamespace(content=json.dumps(payload)),
+                )
+            ]
+        )
+
+        document = extract_dataset_document(
+            gateway, "051 - The Food Chain.pdf", "application/pdf", b"%PDF-1.4", "reading"
+        )
+
+        self.assertEqual(document.record_key, "051 - The Food Chain")
+        self.assertEqual(document.title, "Worksheet Title")
+        self.assertEqual(document.category, "reading")
+        self.assertIsNone(document.effective_date)
+        self.assertEqual(document.summary, "")
+        self.assertEqual(document.sections[0].heading, "Worksheet Title")
+        self.assertEqual(document.sections[0].content, "Body text.")
+        self.assertEqual(document.qa_pairs[0].question, "4. Write your thoughts.")
+        self.assertEqual(document.qa_pairs[0].answer, "")
+
+        rendered = render_dataset_document(document.model_dump(mode="json"))
+        self.assertIn("Q: 4. Write your thoughts.", rendered)
+        self.assertNotIn("A: ", rendered)
+
+    def test_extraction_retries_with_json_object_fallback_after_invalid_first_attempt(self):
+        valid_payload = {
+            "record_key": "017 - Millipedes",
+            "title": "MILLIPEDES",
+            "category": "dailywarmups-1",
+            "effective_date": None,
+            "summary": "Facts about millipedes.",
+            "sections": [{"heading": "MILLIPEDES", "content": "Millipedes have many legs."}],
+            "qa_pairs": [],
+        }
+        gateway = Mock()
+        gateway.complete.side_effect = [
+            SimpleNamespace(
+                choices=[
+                    SimpleNamespace(
+                        finish_reason="length",
+                        message=SimpleNamespace(content='{"record_key": "017'),
+                    )
+                ]
+            ),
+            SimpleNamespace(
+                choices=[
+                    SimpleNamespace(
+                        finish_reason="stop",
+                        message=SimpleNamespace(content=json.dumps(valid_payload)),
+                    )
+                ]
+            ),
+        ]
+
+        document = extract_dataset_document(
+            gateway, "017 - Millipedes.pdf", "application/pdf", b"%PDF-1.4", "dailywarmups-1"
+        )
+
+        self.assertEqual(gateway.complete.call_count, 2)
+        first_call = gateway.complete.call_args_list[0].kwargs
+        second_call = gateway.complete.call_args_list[1].kwargs
+        self.assertEqual(first_call["response_format"]["type"], "json_schema")
+        self.assertEqual(second_call["response_format"], {"type": "json_object"})
+        self.assertEqual(second_call["max_tokens"], 16000)
+        self.assertEqual(second_call["temperature"], 0.1)
+        self.assertEqual(document.title, "MILLIPEDES")
+
+    def test_extraction_reports_clear_error_for_blank_page(self):
+        blank_payload = {
+            "record_key": "089 - Blank (Page 88)",
+            "title": "Blank",
+            "category": "dailywarmups-1",
+            "effective_date": None,
+            "summary": "",
+            "sections": [],
+            "qa_pairs": [],
+        }
+        gateway = Mock()
+        gateway.complete.return_value = SimpleNamespace(
+            choices=[
+                SimpleNamespace(
+                    finish_reason="stop",
+                    message=SimpleNamespace(content=json.dumps(blank_payload)),
+                )
+            ]
+        )
+
+        with self.assertRaisesRegex(
+            ValueError, "No extractable content found in this document."
+        ):
+            extract_dataset_document(
+                gateway,
+                "089 - Blank (Page 88).pdf",
+                "application/pdf",
+                b"%PDF-1.4",
+                "dailywarmups-1",
+            )
+
+    def test_extraction_tolerates_raw_control_chars_and_trailing_commas(self):
+        from src.agent.gateway.client import parse_json_object
+
+        raw_output = (
+            '{\n'
+            '  "record_key": "059 - Bison",\n'
+            '  "title": "BISON",\n'
+            '  "sections": [{"heading": "BISON", "content": "Line 1\nLine 2",},],\n'
+            '  "qa_pairs": [],\n'
+            '}'
+        )
+        parsed = parse_json_object(raw_output)
+        self.assertEqual(parsed["record_key"], "059 - Bison")
+        self.assertEqual(parsed["sections"][0]["content"], "Line 1\nLine 2")
+
+        wrapped = parse_json_object('[{"record_key": "070 - Germs"}]')
+        self.assertEqual(wrapped["record_key"], "070 - Germs")
+
+        with self.assertRaises(ValueError):
+            parse_json_object("[1, 2, 3]")
+
 
 class ManualUploadStoreTests(unittest.TestCase):
     def test_review_matches_record_reports_field_changes_and_promotes_document(self):
@@ -449,7 +582,7 @@ class UploadReviewQueueTests(unittest.TestCase):
         from streamlit.testing.v1 import AppTest
 
         app = AppTest.from_function(self._run_review_app)
-        app.session_state["pending_dataset_imports"] = self._sample_imports()
+        app.session_state["pending_dataset_imports"] = [self._sample_imports()[1]]
         app.session_state["chat_upload_results"] = [{"filename": "latest.txt", "changes": []}]
         with patch(
             "src.frontend.components.upload._load_existing_categories",
@@ -494,6 +627,228 @@ class UploadReviewQueueTests(unittest.TestCase):
 
     def test_reject_clears_extracted_record_section(self):
         self._assert_clears_extracted_record("Reject")
+
+    def test_multi_pending_imports_review_single_keeps_remaining(self):
+        from streamlit.testing.v1 import AppTest
+
+        imports = [
+            {**self._sample_imports()[0], "filename": "older.pdf"},
+            {**self._sample_imports()[1], "filename": "latest.pdf"},
+        ]
+        app = AppTest.from_function(self._run_review_app)
+        app.session_state["pending_dataset_imports"] = imports
+        app.session_state["chat_upload_results"] = [
+            {"filename": "older.pdf", "changes": []},
+            {"filename": "latest.pdf", "changes": []},
+        ]
+        with patch(
+            "src.frontend.components.upload._load_existing_categories",
+            return_value=["hr"],
+        ):
+            app.run()
+
+        self.assertEqual(
+            [exp.label for exp in app.expander],
+            [
+                "Extracted record — latest.pdf",
+                "Extracted record — older.pdf",
+            ],
+        )
+        self.assertTrue(
+            any(btn.label == "Approve all (2)" for btn in app.button)
+        )
+        self.assertTrue(
+            any(btn.label == "Reject all (2)" for btn in app.button)
+        )
+
+        ok_response = SimpleNamespace(ok=True, json=lambda: {})
+        with patch(
+            "src.frontend.components.upload._load_existing_categories",
+            return_value=["hr"],
+        ), patch(
+            "src.frontend.components.upload.requests.post", return_value=ok_response
+        ) as post:
+            next(
+                btn for btn in app.button if btn.key == "approve_import_imp-2"
+            ).click().run()
+
+        post.assert_called_once()
+        self.assertEqual(
+            [item["id"] for item in app.session_state["pending_dataset_imports"]],
+            ["imp-1"],
+        )
+        self.assertEqual(len(app.expander), 1)
+        self.assertEqual(app.expander[0].label, "Extracted record")
+        self.assertEqual(len(app.session_state["chat_upload_results"]), 2)
+
+    def test_multi_pending_imports_batch_approve_and_reject(self):
+        from streamlit.testing.v1 import AppTest
+
+        for button_key, decision in (
+            ("approve_all_imports", "approve"),
+            ("reject_all_imports", "reject"),
+        ):
+            with self.subTest(decision=decision):
+                app = AppTest.from_function(self._run_review_app)
+                app.session_state["pending_dataset_imports"] = self._sample_imports()
+                app.session_state["chat_upload_results"] = [
+                    {"filename": "older.pdf", "changes": []},
+                    {"filename": "latest.pdf", "changes": []},
+                ]
+                with patch(
+                    "src.frontend.components.upload._load_existing_categories",
+                    return_value=["hr"],
+                ):
+                    app.run()
+
+                batch_response = SimpleNamespace(
+                    ok=True,
+                    json=lambda: {
+                        "decision": decision,
+                        "total": 2,
+                        "succeeded": 2,
+                        "failed": 0,
+                        "results": [
+                            {"import_id": "imp-2", "ok": True},
+                            {"import_id": "imp-1", "ok": True},
+                        ],
+                        "warning": None,
+                    },
+                )
+                with patch(
+                    "src.frontend.components.upload._load_existing_categories",
+                    return_value=["hr"],
+                ), patch(
+                    "src.frontend.components.upload.requests.post",
+                    return_value=batch_response,
+                ) as post:
+                    next(
+                        btn for btn in app.button if btn.key == button_key
+                    ).click().run()
+
+                post.assert_called_once()
+                self.assertTrue(
+                    post.call_args.args[0].endswith("/datasets/imports/review-batch")
+                )
+                self.assertEqual(
+                    post.call_args.kwargs["json"]["import_ids"],
+                    ["imp-2", "imp-1"],
+                )
+                self.assertEqual(
+                    post.call_args.kwargs["json"]["decision"], decision
+                )
+                self.assertEqual(app.session_state["pending_dataset_imports"], [])
+                self.assertEqual(app.session_state["chat_upload_results"], [])
+                self.assertEqual(len(app.expander), 0)
+
+    def test_extract_uploaded_files_handles_multi_file_partial_failure(self):
+        from src.frontend.components import upload as upload_mod
+
+        fake_files = [
+            SimpleNamespace(
+                name="one.txt",
+                type="text/plain",
+                getvalue=lambda: b"first file",
+            ),
+            SimpleNamespace(
+                name="two.txt",
+                type="text/plain",
+                getvalue=lambda: b"second file",
+            ),
+            SimpleNamespace(
+                name="three.txt",
+                type="text/plain",
+                getvalue=lambda: b"third file",
+            ),
+        ]
+        responses = [
+            SimpleNamespace(
+                ok=True,
+                json=lambda: {"record_key": "REC-1", "changes": [{"field": "title"}]},
+            ),
+            SimpleNamespace(
+                ok=False,
+                json=lambda: {"detail": "Extraction failed"},
+            ),
+            SimpleNamespace(
+                ok=True,
+                json=lambda: {"record_key": "REC-3", "changes": []},
+            ),
+        ]
+        class _AttrDict(dict):
+            __getattr__ = dict.__getitem__
+            __setattr__ = dict.__setitem__
+
+        fake_session_state = _AttrDict({"upload_file_nonce": 2})
+        fake_status_slot = Mock()
+        fake_status_slot.container.return_value.__enter__ = Mock(return_value=None)
+        fake_status_slot.container.return_value.__exit__ = Mock(return_value=False)
+        fake_progress = Mock()
+        fake_status_text = Mock()
+
+        with patch.object(upload_mod.st, "session_state", fake_session_state), patch.object(
+            upload_mod.st, "progress", return_value=fake_progress
+        ), patch.object(
+            upload_mod.st, "empty", return_value=fake_status_text
+        ), patch.object(
+            upload_mod.requests, "post", side_effect=responses
+        ) as post, patch.object(
+            upload_mod, "_load_pending_imports"
+        ) as load_pending, patch.object(
+            upload_mod._load_existing_categories, "clear"
+        ) as clear_categories:
+            results = upload_mod._extract_uploaded_files(
+                fake_files, "hr", fake_status_slot
+            )
+
+        self.assertEqual(post.call_count, 3)
+        self.assertEqual(
+            results,
+            [
+                {
+                    "filename": "one.txt",
+                    "record_key": "REC-1",
+                    "changes": [{"field": "title"}],
+                },
+                {
+                    "filename": "two.txt",
+                    "error": "Extraction failed",
+                },
+                {
+                    "filename": "three.txt",
+                    "record_key": "REC-3",
+                    "changes": [],
+                },
+            ],
+        )
+        self.assertEqual(fake_session_state["chat_upload_results"], results)
+        self.assertEqual(fake_session_state["latest_upload_category"], "hr")
+        self.assertEqual(fake_session_state["upload_file_nonce"], 3)
+        load_pending.assert_called_once()
+        clear_categories.assert_called_once()
+        self.assertEqual(fake_progress.progress.call_count, 3)
+        fake_status_text.empty.assert_called_once()
+
+    def test_upload_popup_enables_multi_file_uploader(self):
+        from src.frontend.components import upload as upload_mod
+
+        fake_st = Mock()
+        fake_st.session_state = {"pending_dataset_imports": []}
+        fake_st.selectbox.return_value = "hr"
+        fake_st.file_uploader.return_value = []
+        fake_st.button.return_value = False
+        fake_st.container.return_value.__enter__ = Mock(return_value=None)
+        fake_st.container.return_value.__exit__ = Mock(return_value=False)
+
+        with patch.object(upload_mod, "st", fake_st), patch.object(
+            upload_mod, "_load_existing_categories", return_value=["hr"]
+        ):
+            upload_mod._render_staging_form()
+
+        fake_st.file_uploader.assert_called_once()
+        self.assertTrue(
+            fake_st.file_uploader.call_args.kwargs.get("accept_multiple_files")
+        )
 
 
 class OpenUploadedFileTests(unittest.TestCase):
@@ -792,6 +1147,51 @@ class OpenUploadedFileTests(unittest.TestCase):
             "(http://localhost:8000/datasets/imports/imp-owl/file)*",
         )
 
+    def test_format_answer_wraps_title_and_body_paragraphs_without_breaking_markdown(self):
+        from src.frontend.components.chat import format_answer
+
+        polar_bear = (
+            'Here is the passage for "The Polar Bear":\n\n'
+            "THE POLAR BEAR\n"
+            "The polar bear makes its home in the cold and icy Arctic.\n\n"
+            "Source: 013 - The Polar Bear"
+        )
+        self.assertEqual(
+            format_answer(polar_bear),
+            'Here is the passage for "The Polar Bear":\n\n'
+            "THE POLAR BEAR\n\n"
+            "The polar bear makes its home in the cold and icy Arctic.\n\n"
+            "*Source: 013 - The Polar Bear*",
+        )
+
+        crow = (
+            "The Crow\n"
+            "You can find crows almost any place.\n"
+            "Crows can live in forests.\n"
+            "Source: 012 - The Crow"
+        )
+        self.assertEqual(
+            format_answer(crow),
+            "The Crow\n\n"
+            "You can find crows almost any place.\n\n"
+            "Crows can live in forests.\n\n"
+            "*Source: 012 - The Crow*",
+        )
+
+        structured = (
+            "- item one\n"
+            "- item two\n\n"
+            "| a | b |\n"
+            "| - | - |\n\n"
+            "> quote line 1\n"
+            "> quote line 2\n\n"
+            "```text\n"
+            "line 1\n"
+            "line 2\n"
+            "```"
+        )
+        self.assertEqual(format_answer(structured), structured)
+
     def test_find_uploaded_files_returns_all_tied_matches_and_disambiguates(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -946,6 +1346,121 @@ class OpenUploadedFileTests(unittest.TestCase):
         self.assertEqual(box.label, "Category")
         self.assertEqual(box.options, ["dailywarmups-1"])
         self.assertEqual(box.value, "dailywarmups-1")
+
+
+class MultiFileUploadApiTests(unittest.TestCase):
+    @staticmethod
+    def _doc(record_key: str, title: str, category: str = "hr"):
+        from src.agent.ingestion.ocr import ExtractedDatasetDocument
+
+        return ExtractedDatasetDocument.model_validate(
+            {
+                "record_key": record_key,
+                "title": title,
+                "category": category,
+                "summary": f"Summary for {title}.",
+                "sections": [{"heading": "Overview", "content": f"Details of {title}."}],
+                "qa_pairs": [],
+            }
+        )
+
+    def test_batch_upload_endpoint_stages_valid_files_and_reports_partial_errors(self):
+        from fastapi.testclient import TestClient
+        from src.api import conn as api_conn
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            store = ManualUploadStore(
+                root / "uploads.sqlite3",
+                root / "uploads",
+                root / "dataset",
+                root / "audit.jsonl",
+            )
+            engine = Mock()
+            engine.gateway = Mock()
+            extracted_docs = [
+                self._doc("DOC-1", "First Doc"),
+                self._doc("DOC-2", "Second Doc"),
+            ]
+            with patch.object(api_conn, "upload_store", store), patch.object(
+                api_conn, "get_engine", return_value=engine
+            ), patch.object(
+                api_conn, "extract_dataset_document", side_effect=extracted_docs
+            ) as extract_mock:
+                client = TestClient(api_conn.app)
+                response = client.post(
+                    "/datasets/imports/batch",
+                    data={"category": "hr"},
+                    files=[
+                        ("files", ("first.txt", b"hello world", "text/plain")),
+                        ("files", ("second.md", b"# Second", "application/octet-stream")),
+                        ("files", ("bad.exe", b"binary", "application/octet-stream")),
+                    ],
+                )
+
+            self.assertEqual(response.status_code, 200)
+            payload = response.json()
+            self.assertEqual(payload["total"], 3)
+            self.assertEqual(payload["succeeded"], 2)
+            self.assertEqual(payload["failed"], 1)
+            self.assertEqual(extract_mock.call_count, 2)
+            self.assertTrue(payload["results"][0]["ok"])
+            self.assertTrue(payload["results"][1]["ok"])
+            self.assertEqual(
+                payload["results"][1]["import"]["media_type"], "text/markdown"
+            )
+            self.assertFalse(payload["results"][2]["ok"])
+            self.assertEqual(payload["results"][2]["status_code"], 415)
+            self.assertEqual(len(store.list_imports("pending")), 2)
+
+    def test_batch_review_endpoint_approves_multiple_and_refreshes_once(self):
+        from fastapi.testclient import TestClient
+        from src.api import conn as api_conn
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            store = ManualUploadStore(
+                root / "uploads.sqlite3",
+                root / "uploads",
+                root / "dataset",
+                root / "audit.jsonl",
+            )
+            first = store.create_import(
+                "policy.txt", b"first", self._doc("REC-1", "First Policy")
+            )
+            second = store.create_import(
+                "guide.txt", b"second", self._doc("REC-2", "Guide")
+            )
+            colliding = store.create_import(
+                "policy.pdf", b"third", self._doc("REC-3", "Colliding Policy")
+            )
+            engine = Mock()
+            with patch.object(api_conn, "upload_store", store), patch.object(
+                api_conn, "get_engine", return_value=engine
+            ):
+                client = TestClient(api_conn.app)
+                response = client.post(
+                    "/datasets/imports/review-batch",
+                    json={
+                        "import_ids": [first["id"], second["id"], colliding["id"]],
+                        "decision": "approve",
+                        "reviewer": "hr-reviewer",
+                        "reason": "Batch check",
+                    },
+                )
+
+            self.assertEqual(response.status_code, 200)
+            payload = response.json()
+            self.assertEqual(payload["total"], 3)
+            self.assertEqual(payload["succeeded"], 2)
+            self.assertEqual(payload["failed"], 1)
+            self.assertIsNone(payload["warning"])
+            engine.refresh_knowledge.assert_called_once()
+            self.assertTrue(payload["results"][0]["ok"])
+            self.assertTrue(payload["results"][1]["ok"])
+            self.assertFalse(payload["results"][2]["ok"])
+            self.assertEqual(payload["results"][2]["status_code"], 409)
+            self.assertIn("already exists", payload["results"][2]["error"])
 
 
 if __name__ == "__main__":

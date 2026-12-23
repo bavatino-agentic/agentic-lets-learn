@@ -38,6 +38,21 @@ ALLOWED_UPLOAD_TYPES = {
     "text/csv",
     "text/markdown",
 }
+_EXTENSION_MEDIA_TYPES = {
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".pdf": "application/pdf",
+    ".txt": "text/plain",
+    ".csv": "text/csv",
+    ".md": "text/markdown",
+}
+_GENERIC_UPLOAD_TYPES = {
+    "",
+    "application/octet-stream",
+    "text/x-markdown",
+    "application/vnd.ms-excel",
+}
 
 app = FastAPI(
     title       = "Let's Talk AI Assistant",
@@ -91,6 +106,13 @@ class QueryResponse(BaseModel):
 
 
 class ImportReviewRequest(BaseModel):
+    decision: str = Field(pattern="^(approve|reject)$")
+    reviewer: str = Field(min_length=1, max_length=200)
+    reason: str = Field(default="", max_length=2000)
+
+
+class BatchImportReviewRequest(BaseModel):
+    import_ids: list[str] = Field(min_length=1, max_length=200)
     decision: str = Field(pattern="^(approve|reject)$")
     reviewer: str = Field(min_length=1, max_length=200)
     reason: str = Field(default="", max_length=2000)
@@ -223,21 +245,33 @@ def categories(scope: str | None = None):
     }
 
 
-@app.post(
-    "/datasets/imports",
-    summary="OCR and stage a manual dataset upload for HR review",
-)
-async def create_dataset_import(
-    file: UploadFile = File(...),
-    category: str = Form(..., min_length=1, max_length=100),
-):
+def _normalize_upload_category(category: str) -> str:
     normalized_category = category.strip().casefold()
     if not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", normalized_category):
         raise HTTPException(
             status_code=422,
             detail="Category may contain only letters, digits, underscores, and hyphens.",
         )
-    media_type = file.content_type or "application/octet-stream"
+    return normalized_category
+
+
+def _resolve_upload_media_type(
+    filename: str | None, content_type: str | None
+) -> str:
+    raw = (content_type or "").split(";", 1)[0].strip().lower()
+    if raw in ALLOWED_UPLOAD_TYPES:
+        return raw
+    if raw in _GENERIC_UPLOAD_TYPES and filename:
+        return _EXTENSION_MEDIA_TYPES.get(
+            Path(filename).suffix.lower(), raw or "application/octet-stream"
+        )
+    return raw or "application/octet-stream"
+
+
+async def _stage_uploaded_file(
+    file: UploadFile, normalized_category: str
+) -> dict:
+    media_type = _resolve_upload_media_type(file.filename, file.content_type)
     if media_type not in ALLOWED_UPLOAD_TYPES:
         raise HTTPException(
             status_code=415,
@@ -275,6 +309,133 @@ async def create_dataset_import(
     except Exception as exc:
         issue_logger.error("Dataset import failed: %s", type(exc).__name__)
         raise HTTPException(status_code=500, detail="Unable to stage the upload.") from exc
+
+
+@app.post(
+    "/datasets/imports",
+    summary="OCR and stage a manual dataset upload for HR review",
+)
+async def create_dataset_import(
+    file: UploadFile = File(...),
+    category: str = Form(..., min_length=1, max_length=100),
+):
+    normalized_category = _normalize_upload_category(category)
+    return await _stage_uploaded_file(file, normalized_category)
+
+
+@app.post(
+    "/datasets/imports/batch",
+    summary="OCR and stage multiple manual dataset uploads for review",
+)
+async def create_dataset_imports_batch(
+    files: list[UploadFile] = File(...),
+    category: str = Form(..., min_length=1, max_length=100),
+):
+    if not files:
+        raise HTTPException(status_code=422, detail="At least one file is required.")
+    normalized_category = _normalize_upload_category(category)
+    results: list[dict] = []
+    succeeded = 0
+    failed = 0
+    for file in files:
+        filename = file.filename or "upload"
+        try:
+            staged = await _stage_uploaded_file(file, normalized_category)
+        except HTTPException as exc:
+            failed += 1
+            results.append(
+                {
+                    "filename": filename,
+                    "ok": False,
+                    "status_code": exc.status_code,
+                    "error": exc.detail,
+                }
+            )
+        else:
+            succeeded += 1
+            results.append(
+                {
+                    "filename": filename,
+                    "ok": True,
+                    "import": staged,
+                }
+            )
+    return {
+        "total": len(results),
+        "succeeded": succeeded,
+        "failed": failed,
+        "results": results,
+    }
+
+
+@app.post(
+    "/datasets/imports/review-batch",
+    summary="Approve or reject multiple extracted dataset records",
+)
+def review_dataset_imports_batch(request: BatchImportReviewRequest):
+    unique_ids = list(dict.fromkeys(request.import_ids))
+    results: list[dict] = []
+    succeeded = 0
+    failed = 0
+    for import_id in unique_ids:
+        try:
+            reviewed = upload_store.review(
+                import_id,
+                request.decision,
+                request.reviewer,
+                request.reason,
+            )
+        except KeyError:
+            failed += 1
+            results.append(
+                {
+                    "import_id": import_id,
+                    "ok": False,
+                    "status_code": 404,
+                    "error": "Dataset import not found.",
+                }
+            )
+        except ValueError as exc:
+            failed += 1
+            results.append(
+                {
+                    "import_id": import_id,
+                    "ok": False,
+                    "status_code": 409,
+                    "error": str(exc),
+                }
+            )
+        else:
+            succeeded += 1
+            results.append(
+                {
+                    "import_id": import_id,
+                    "ok": True,
+                    "import": reviewed,
+                }
+            )
+
+    warning = None
+    if request.decision == "approve" and succeeded > 0:
+        try:
+            get_engine().refresh_knowledge()
+        except Exception as exc:
+            issue_logger.error(
+                "Approved dataset index refresh failed: %s", type(exc).__name__
+            )
+            warning = (
+                "The import was approved, but the knowledge index could not be "
+                "refreshed. It will refresh before the next question."
+            )
+
+    return {
+        "decision": request.decision,
+        "total": len(results),
+        "succeeded": succeeded,
+        "failed": failed,
+        "results": results,
+        "warning": warning,
+    }
 
 
 @app.get("/datasets/imports", summary="List manual dataset imports")
