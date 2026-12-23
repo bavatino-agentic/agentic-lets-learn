@@ -108,8 +108,41 @@ def _resolve_legacy_source_links(sources: list[str]) -> dict[str, dict]:
     return links
 
 
+_STRUCTURED_MD_LINE_PATTERN = re.compile(
+    r"^(?:```|\||>|#{1,6}\s+|[-*+]\s+|\d+[.)]\s+|(?:[-*_]\s*){3,}$)"
+)
+
+
+def _preserve_markdown_line_breaks(text: str) -> str:
+    """Turn single-newline prose breaks into Markdown paragraphs without breaking structured blocks."""
+    normalized = (text or "").replace("\r\n", "\n").replace("\r", "\n")
+    lines = normalized.split("\n")
+    result: list[str] = []
+    in_code_fence = False
+    for line in lines:
+        stripped = line.strip()
+        if stripped.startswith("```"):
+            result.append(line)
+            in_code_fence = not in_code_fence
+            continue
+        if in_code_fence:
+            result.append(line)
+            continue
+        if (
+            result
+            and stripped
+            and result[-1].strip()
+            and not _STRUCTURED_MD_LINE_PATTERN.match(stripped)
+            and not _STRUCTURED_MD_LINE_PATTERN.match(result[-1].strip())
+        ):
+            result.append("")
+        result.append(line)
+    return "\n".join(result)
+
+
 def format_answer(answer: str, source_links: dict | None = None) -> str:
     escaped_currency = re.sub(r"(?<!\\)\$(?=\d)", r"\\$", answer)
+    spaced_answer = _preserve_markdown_line_breaks(escaped_currency)
 
     def _replace_source_line(match: re.Match) -> str:
         raw_sources = match.group(1)
@@ -142,7 +175,7 @@ def format_answer(answer: str, source_links: dict | None = None) -> str:
     return re.sub(
         r"(?im)^Source:\s*(.+?)\s*$",
         _replace_source_line,
-        escaped_currency,
+        spaced_answer,
     )
 
 

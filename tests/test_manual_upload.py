@@ -1147,6 +1147,51 @@ class OpenUploadedFileTests(unittest.TestCase):
             "(http://localhost:8000/datasets/imports/imp-owl/file)*",
         )
 
+    def test_format_answer_wraps_title_and_body_paragraphs_without_breaking_markdown(self):
+        from src.frontend.components.chat import format_answer
+
+        polar_bear = (
+            'Here is the passage for "The Polar Bear":\n\n'
+            "THE POLAR BEAR\n"
+            "The polar bear makes its home in the cold and icy Arctic.\n\n"
+            "Source: 013 - The Polar Bear"
+        )
+        self.assertEqual(
+            format_answer(polar_bear),
+            'Here is the passage for "The Polar Bear":\n\n'
+            "THE POLAR BEAR\n\n"
+            "The polar bear makes its home in the cold and icy Arctic.\n\n"
+            "*Source: 013 - The Polar Bear*",
+        )
+
+        crow = (
+            "The Crow\n"
+            "You can find crows almost any place.\n"
+            "Crows can live in forests.\n"
+            "Source: 012 - The Crow"
+        )
+        self.assertEqual(
+            format_answer(crow),
+            "The Crow\n\n"
+            "You can find crows almost any place.\n\n"
+            "Crows can live in forests.\n\n"
+            "*Source: 012 - The Crow*",
+        )
+
+        structured = (
+            "- item one\n"
+            "- item two\n\n"
+            "| a | b |\n"
+            "| - | - |\n\n"
+            "> quote line 1\n"
+            "> quote line 2\n\n"
+            "```text\n"
+            "line 1\n"
+            "line 2\n"
+            "```"
+        )
+        self.assertEqual(format_answer(structured), structured)
+
     def test_find_uploaded_files_returns_all_tied_matches_and_disambiguates(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
