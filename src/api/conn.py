@@ -14,7 +14,7 @@ from aiohttp import ClientError
 from edge_tts.exceptions import EdgeTTSException
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 from src.agent.issue_logging import get_issue_logger
 from src.agent.feedback.review import queue_for_review
@@ -85,6 +85,9 @@ class QueryResponse(BaseModel):
     ok:         bool
     confidence: float
     latency_ms: int
+    file_attachment: Optional[dict] = None
+    source_links: dict[str, dict] = Field(default_factory=dict)
+    clarification_options: list[dict] = Field(default_factory=list)
 
 
 class ImportReviewRequest(BaseModel):
@@ -194,13 +197,28 @@ def health():
 
 
 @app.get("/categories", summary="List available filter categories")
-def categories():
+def categories(scope: str | None = None):
+    upload_categories: set[str] = set()
+    record_root = upload_store.dataset_dir / "record"
+    if record_root.exists():
+        for entry in record_root.iterdir():
+            if entry.is_dir() and entry.name:
+                upload_categories.add(entry.name)
+    for item in upload_store.list_imports():
+        if item.get("status") == "rejected":
+            continue
+        category = (item.get("extracted") or {}).get("category")
+        if category:
+            upload_categories.add(category)
+    if scope in {"upload", "record"}:
+        return {"categories": sorted(upload_categories)}
     engine = get_engine()
-    indexed = sorted(
-        {chunk.get("category") for chunk in engine.chunks if chunk.get("category")}
-    )
+    indexed_categories = {
+        chunk.get("category") for chunk in engine.chunks if chunk.get("category")
+    }
+    ordered = sorted(upload_categories) + sorted(indexed_categories - upload_categories)
     return {
-        "categories": indexed
+        "categories": ordered
         or ["product", "pricing", "features", "troubleshooting"]
     }
 
@@ -240,7 +258,10 @@ async def create_dataset_import(
             normalized_category,
         )
         return upload_store.create_import(
-            file.filename or "upload", content, extracted
+            file.filename or "upload",
+            content,
+            extracted,
+            media_type=media_type,
         )
     except ValueError as exc:
         issue_logger.error("Dataset OCR extraction failed: %s", type(exc).__name__)
@@ -269,6 +290,22 @@ def get_dataset_import(import_id: str):
     if result is None:
         raise HTTPException(status_code=404, detail="Dataset import not found.")
     return result
+
+
+@app.get(
+    "/datasets/imports/{import_id}/file",
+    summary="Serve the original uploaded file linked to an extracted record",
+)
+def get_dataset_import_file(import_id: str):
+    file_info = upload_store.get_import_file(import_id)
+    if file_info is None:
+        raise HTTPException(status_code=404, detail="Uploaded file not found.")
+    safe_header_name = re.sub(r'["\r\n]+', "_", file_info["filename"])
+    return FileResponse(
+        path=file_info["original_path"],
+        media_type=file_info["media_type"],
+        headers={"Content-Disposition": f'inline; filename="{safe_header_name}"'},
+    )
 
 
 @app.post(

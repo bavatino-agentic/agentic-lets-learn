@@ -8,9 +8,15 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from src.agent.ingestion.ocr import extract_dataset_document
-from src.agent.ingestion.store import ManualUploadStore, diff_records
+from src.agent.ingestion.store import (
+    ManualUploadStore,
+    diff_records,
+    parse_open_file_command,
+    render_dataset_document,
+)
 from src.agent.ingestion.sql_tool import DatasetSqlTool
 from src.agent.rag.documents import _sectioned_document
+from src.agent.rag.pipeline import RAGPipeline, _extract_clarification_options
 
 
 class ManualUploadOCRTests(unittest.TestCase):
@@ -62,6 +68,60 @@ class ManualUploadOCRTests(unittest.TestCase):
             request["messages"][0]["content"],
         )
 
+    def test_simplified_extraction_structure_and_rendering(self):
+        payload = {
+            "record_key": "Great-horned Owls",
+            "title": "GREAT-HORNED OWLS",
+            "category": "dailywarmups-1",
+            "effective_date": None,
+            "summary": "A reading passage about great-horned owls.",
+            "sections": [
+                {
+                    "heading": "GREAT-HORNED OWLS",
+                    "content": "Have you ever heard a hoot as the sun goes down?",
+                }
+            ],
+            "qa_pairs": [
+                {
+                    "question": "1. In this passage, the word swoop means . . .",
+                    "answer": "a. run. b. fly. c. skip. d. skate.",
+                }
+            ],
+        }
+        gateway = Mock()
+        gateway.complete.return_value = SimpleNamespace(
+            choices=[
+                SimpleNamespace(message=SimpleNamespace(content=json.dumps(payload)))
+            ]
+        )
+
+        document = extract_dataset_document(
+            gateway,
+            "Great-Horned Owls.pdf",
+            "application/pdf",
+            b"%PDF-1.4\n/Type /Page\n/Type /Page",
+            "dailywarmups-1",
+        )
+
+        rendered = render_dataset_document(document.model_dump(mode="json"))
+        prompt_text = gateway.complete.call_args.kwargs["messages"][1]["content"][0]["text"]
+        self.assertIn("Extract ONLY the body content verbatim into coherent sections", prompt_text)
+        self.assertIn("Do NOT include file/worksheet metadata, page headers, Name/Date blanks", prompt_text)
+        self.assertIn("footers", prompt_text)
+        self.assertEqual(
+            rendered,
+            "# GREAT-HORNED OWLS\n\n"
+            "Record: Great-horned Owls\n"
+            "Category: dailywarmups-1\n\n"
+            "## Summary\n"
+            "A reading passage about great-horned owls.\n\n"
+            "## GREAT-HORNED OWLS\n"
+            "Have you ever heard a hoot as the sun goes down?\n\n"
+            "## Questions and answers\n\n"
+            "Q: 1. In this passage, the word swoop means . . .\n"
+            "A: a. run. b. fly. c. skip. d. skate.\n",
+        )
+
     def test_image_extraction_sends_inline_vision_payload(self):
         payload = {
             "record_key": "IMG-1",
@@ -111,7 +171,7 @@ class ManualUploadStoreTests(unittest.TestCase):
             self.assertIn(
                 "20 days",
                 (
-                    root / "dataset" / "upload" / "hr" / "leave-policy.txt"
+                    root / "dataset" / "record" / "hr" / "leave-policy.txt"
                 ).read_text(encoding="utf-8"),
             )
 
@@ -128,7 +188,7 @@ class ManualUploadStoreTests(unittest.TestCase):
             )
             updated = store.review(second["id"], "approve", "HR-002")
             self.assertEqual(updated["status"], "approved")
-            promoted = list((root / "dataset" / "upload" / "hr").glob("*.txt"))
+            promoted = list((root / "dataset" / "record" / "hr").glob("*.txt"))
             self.assertEqual(len(promoted), 1)
             self.assertEqual(promoted[0].name, "leave-policy-v2.txt")
             self.assertIn("25 days", promoted[0].read_text(encoding="utf-8"))
@@ -163,7 +223,7 @@ class ManualUploadStoreTests(unittest.TestCase):
 
             self.assertIn(
                 "First policy.",
-                (root / "dataset" / "upload" / "hr" / "policy.txt").read_text(
+                (root / "dataset" / "record" / "hr" / "policy.txt").read_text(
                     encoding="utf-8"
                 ),
             )
@@ -188,7 +248,7 @@ class ManualUploadStoreTests(unittest.TestCase):
             legacy_path = root / "dataset" / "hr" / "hr-42-legacy123.txt"
             legacy_path.parent.mkdir(parents=True)
             os.replace(
-                root / "dataset" / "upload" / "hr" / "Company Profile.txt",
+                root / "dataset" / "record" / "hr" / "Company Profile.txt",
                 legacy_path,
             )
             connection = sqlite3.connect(paths[0])
@@ -208,7 +268,7 @@ class ManualUploadStoreTests(unittest.TestCase):
             ManualUploadStore(*paths)
 
             migrated_path = (
-                root / "dataset" / "upload" / "hr" / "Company Profile.txt"
+                root / "dataset" / "record" / "hr" / "Company Profile.txt"
             )
             self.assertTrue(migrated_path.exists())
             self.assertFalse(legacy_path.exists())
@@ -391,15 +451,28 @@ class UploadReviewQueueTests(unittest.TestCase):
         app = AppTest.from_function(self._run_review_app)
         app.session_state["pending_dataset_imports"] = self._sample_imports()
         app.session_state["chat_upload_results"] = [{"filename": "latest.txt", "changes": []}]
-        app.run()
+        with patch(
+            "src.frontend.components.upload._load_existing_categories",
+            return_value=["hr"],
+        ):
+            app.run()
 
         self.assertTrue(
             any(exp.label == "Extracted record" for exp in app.expander)
         )
-        app.text_area(key="dataset_review_reason").input("Looks good").run()
+        with patch(
+            "src.frontend.components.upload._load_existing_categories",
+            return_value=["hr"],
+        ):
+            app.text_area(key="dataset_review_reason").input("Looks good").run()
 
         ok_response = SimpleNamespace(ok=True, json=lambda: {})
-        with patch("src.frontend.components.upload.requests.post", return_value=ok_response) as post:
+        with patch(
+            "src.frontend.components.upload._load_existing_categories",
+            return_value=["hr"],
+        ), patch(
+            "src.frontend.components.upload.requests.post", return_value=ok_response
+        ) as post:
             next(btn for btn in app.button if btn.label == button_label).click().run()
 
         post.assert_called_once()
@@ -408,6 +481,10 @@ class UploadReviewQueueTests(unittest.TestCase):
         self.assertNotIn("extracted_record_imp-2", app.session_state)
         self.assertNotIn("dataset_review_reason", app.session_state)
         self.assertEqual(len(app.expander), 0)
+        self.assertEqual(
+            [btn.label for btn in app.button if btn.label in {"Approve", "Reject"}],
+            [],
+        )
         self.assertTrue(
             any("No pending integrations." in cap.value for cap in app.caption)
         )
@@ -417,6 +494,458 @@ class UploadReviewQueueTests(unittest.TestCase):
 
     def test_reject_clears_extracted_record_section(self):
         self._assert_clears_extracted_record("Reject")
+
+
+class OpenUploadedFileTests(unittest.TestCase):
+    @staticmethod
+    def _doc(record_key: str, title: str, category: str = "reading"):
+        from src.agent.ingestion.ocr import ExtractedDatasetDocument
+
+        return ExtractedDatasetDocument.model_validate(
+            {
+                "record_key": record_key,
+                "title": title,
+                "category": category,
+                "summary": f"Summary for {title}.",
+                "sections": [{"heading": "Overview", "content": f"Details of {title}."}],
+                "qa_pairs": [],
+            }
+        )
+
+    def test_parse_open_file_command(self):
+        self.assertEqual(
+            parse_open_file_command("Open Great-Horned Owls"),
+            ("Great-Horned Owls", False),
+        )
+        self.assertEqual(
+            parse_open_file_command("open file Great-Horned Owls.pdf"),
+            ("Great-Horned Owls.pdf", True),
+        )
+        self.assertEqual(
+            parse_open_file_command('Please read document "Great-Horned Owls"!'),
+            ("Great-Horned Owls", True),
+        )
+        self.assertIsNone(parse_open_file_command("How do I open a ticket?"))
+
+    def test_find_uploaded_file_matches_stem_prefers_approved_and_excludes_rejected(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            store = ManualUploadStore(
+                root / "uploads.sqlite3",
+                root / "uploads",
+                root / "dataset",
+                root / "audit.jsonl",
+            )
+            pending = store.create_import(
+                "Great-Horned Owls.pdf",
+                b"%PDF-1.4 pending",
+                self._doc("OWL-PENDING", "Great-Horned Owls Draft"),
+                media_type="application/pdf",
+            )
+            approved = store.create_import(
+                "Great-Horned Owls.pdf",
+                b"%PDF-1.4 approved",
+                self._doc("OWL-1", "Great-Horned Owls"),
+                media_type="application/pdf",
+            )
+            store.review(approved["id"], "approve", "reviewer-1")
+
+            rejected = store.create_import(
+                "Snowy Owl.pdf",
+                b"%PDF-1.4 rejected",
+                self._doc("OWL-REJ", "Snowy Owl"),
+                media_type="application/pdf",
+            )
+            store.review(rejected["id"], "reject", "reviewer-1")
+
+            match = store.find_uploaded_file("great horned owls")
+            self.assertIsNotNone(match)
+            self.assertEqual(match["import_id"], approved["id"])
+            self.assertEqual(match["status"], "approved")
+            self.assertNotEqual(match["import_id"], pending["id"])
+            self.assertIsNone(store.find_uploaded_file("Snowy Owl"))
+
+    def test_initialize_backfills_file_links_for_existing_approved_records(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            paths = (
+                root / "uploads.sqlite3",
+                root / "uploads",
+                root / "dataset",
+                root / "audit.jsonl",
+            )
+            store = ManualUploadStore(*paths)
+            staged = store.create_import(
+                "Great-Horned Owls.pdf",
+                b"%PDF-1.4 data",
+                self._doc("OWL-1", "Great-Horned Owls"),
+            )
+            store.review(staged["id"], "approve", "reviewer-1")
+
+            conn = sqlite3.connect(paths[0])
+            try:
+                conn.execute(
+                    "UPDATE approved_dataset_records "
+                    "SET import_id = NULL, source_filename = NULL, "
+                    "original_path = NULL, media_type = NULL"
+                )
+                conn.execute("UPDATE dataset_imports SET media_type = NULL")
+                conn.commit()
+            finally:
+                conn.close()
+
+            reloaded = ManualUploadStore(*paths)
+            found = reloaded.find_uploaded_file("Great-Horned Owls")
+            self.assertIsNotNone(found)
+            self.assertEqual(found["import_id"], staged["id"])
+            self.assertEqual(found["media_type"], "application/pdf")
+
+    def test_api_serves_uploaded_file_inline_and_returns_404_for_missing(self):
+        from fastapi.testclient import TestClient
+        from src.api import conn as api_conn
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            store = ManualUploadStore(
+                root / "uploads.sqlite3",
+                root / "uploads",
+                root / "dataset",
+                root / "audit.jsonl",
+            )
+            pdf_bytes = b"%PDF-1.4 hello owl"
+            staged = store.create_import(
+                "Great-Horned Owls.pdf",
+                pdf_bytes,
+                self._doc("OWL-1", "Great-Horned Owls"),
+                media_type="application/pdf",
+            )
+            with patch.object(api_conn, "upload_store", store):
+                client = TestClient(api_conn.app)
+                ok = client.get(f"/datasets/imports/{staged['id']}/file")
+                missing = client.get("/datasets/imports/does-not-exist/file")
+
+            self.assertEqual(ok.status_code, 200)
+            self.assertEqual(ok.content, pdf_bytes)
+            self.assertEqual(ok.headers["content-type"], "application/pdf")
+            self.assertIn("inline;", ok.headers["content-disposition"])
+            self.assertIn("Great-Horned Owls.pdf", ok.headers["content-disposition"])
+            self.assertEqual(missing.status_code, 404)
+
+    def test_pipeline_open_uploaded_file_command_and_fallthrough(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            store = ManualUploadStore(
+                root / "uploads.sqlite3",
+                root / "uploads",
+                root / "dataset",
+                root / "audit.jsonl",
+            )
+            staged = store.create_import(
+                "Great-Horned Owls.pdf",
+                b"%PDF-1.4 owl",
+                self._doc("OWL-1", "Great-Horned Owls"),
+                media_type="application/pdf",
+            )
+            store.review(staged["id"], "approve", "reviewer-1")
+
+            pipeline = RAGPipeline.__new__(RAGPipeline)
+            pipeline.upload_store = store
+            pipeline.refresh_knowledge = Mock()
+            pipeline.chunks = [
+                {
+                    "text": "Second paragraph.",
+                    "doc_id": "Great-Horned Owls",
+                    "category": "reading",
+                    "section": "GREAT-HORNED OWLS",
+                    "chunk_idx": 1,
+                },
+                {
+                    "text": "First paragraph.",
+                    "doc_id": "Great-Horned Owls",
+                    "category": "reading",
+                    "section": "GREAT-HORNED OWLS",
+                    "chunk_idx": 0,
+                },
+                {
+                    "text": "Unrelated chunk.",
+                    "doc_id": "other_doc",
+                    "category": "reading",
+                    "section": "OTHER",
+                    "chunk_idx": 0,
+                },
+            ]
+
+            chunks = pipeline._retrieve_for_open_command("Open Great-Horned Owls")
+            self.assertIsNotNone(chunks)
+            self.assertEqual(
+                [chunk["text"] for chunk in chunks],
+                ["First paragraph.", "Second paragraph."],
+            )
+            self.assertEqual(
+                chunks[0]["meta"]["doc_id"],
+                "Great-Horned Owls",
+            )
+            self.assertIsNone(
+                pipeline._retrieve_for_open_command("Open a support ticket")
+            )
+            self.assertIsNone(
+                pipeline._retrieve_for_open_command("Open file Unknown Doc")
+            )
+
+    def test_pipeline_resolve_source_links_only_links_uploaded_files(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            store = ManualUploadStore(
+                root / "uploads.sqlite3",
+                root / "uploads",
+                root / "dataset",
+                root / "audit.jsonl",
+            )
+            staged = store.create_import(
+                "Great-horned Owls.pdf",
+                b"%PDF-1.4 owl",
+                self._doc("OWL-1", "Great-horned Owls"),
+                media_type="application/pdf",
+            )
+            store.review(staged["id"], "approve", "reviewer-1")
+
+            pipeline = RAGPipeline.__new__(RAGPipeline)
+            pipeline.upload_store = store
+
+            links = pipeline._resolve_source_links(
+                ["Great-horned Owls", "product_overview", "Great-horned Owls"]
+            )
+            self.assertEqual(list(links.keys()), ["Great-horned Owls"])
+            self.assertEqual(links["Great-horned Owls"]["record_key"], "OWL-1")
+            self.assertEqual(
+                links["Great-horned Owls"]["url"],
+                f"/datasets/imports/{staged['id']}/file",
+            )
+
+    def test_format_answer_hyperlinks_uploaded_sources_only(self):
+        from src.frontend.components.chat import format_answer
+
+        source_links = {
+            "Great-horned Owls": {
+                "filename": "Great-horned Owls.pdf",
+                "record_key": "Great-horned Owls",
+                "url": "/datasets/imports/imp-owl/file",
+            }
+        }
+        bracketed = format_answer(
+            "They hoot at dusk.\n\nSource: [Great-horned Owls | GREAT-HORNED OWLS]",
+            source_links=source_links,
+        )
+        self.assertEqual(
+            bracketed,
+            "They hoot at dusk.\n\n"
+            "*Source: [Great-horned Owls]"
+            "(http://localhost:8000/datasets/imports/imp-owl/file)*",
+        )
+        renamed_file = format_answer(
+            "Answer.\n\nSource: [page_01 | GREAT-HORNED OWLS], [page_01 | Summary]",
+            source_links={
+                "page_01": {
+                    "filename": "page_01.pdf",
+                    "record_key": "Great-horned Owls",
+                    "url": "/datasets/imports/imp-owl/file",
+                }
+            },
+        )
+        self.assertEqual(
+            renamed_file,
+            "Answer.\n\n"
+            "*Source: [Great-horned Owls]"
+            "(http://localhost:8000/datasets/imports/imp-owl/file)*",
+        )
+        mixed = format_answer(
+            "Answer.\n\nSource: Great-horned Owls, product_overview",
+            source_links=source_links,
+        )
+        self.assertEqual(
+            mixed,
+            "Answer.\n\n"
+            "*Source: [Great-horned Owls]"
+            "(http://localhost:8000/datasets/imports/imp-owl/file), product_overview*",
+        )
+        unlinked = format_answer(
+            "They hoot at dusk.\n\nSource: [Great-horned Owls | GREAT-HORNED OWLS]"
+        )
+        self.assertEqual(
+            unlinked,
+            "They hoot at dusk.\n\n*Source: Great-horned Owls*",
+        )
+        legacy_no_record_key = format_answer(
+            "They hoot at dusk.\n\nSource: [Great-horned Owls | GREAT-HORNED OWLS]",
+            source_links={
+                "Great-horned Owls": {
+                    "filename": "Great-horned Owls.pdf",
+                    "title": "GREAT-HORNED OWLS",
+                    "url": "/datasets/imports/imp-owl/file",
+                }
+            },
+        )
+        self.assertEqual(
+            legacy_no_record_key,
+            "They hoot at dusk.\n\n"
+            "*Source: [Great-horned Owls]"
+            "(http://localhost:8000/datasets/imports/imp-owl/file)*",
+        )
+
+    def test_find_uploaded_files_returns_all_tied_matches_and_disambiguates(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            store = ManualUploadStore(
+                root / "uploads.sqlite3",
+                root / "uploads",
+                root / "dataset",
+                root / "audit.jsonl",
+            )
+            first = store.create_import(
+                "Introduction-1.pdf",
+                b"%PDF-1.4 intro 1",
+                self._doc("INTRO-1", "Introduction"),
+                media_type="application/pdf",
+            )
+            store.review(first["id"], "approve", "reviewer-1")
+
+            second = store.create_import(
+                "Introduction-2.pdf",
+                b"%PDF-1.4 intro 2",
+                self._doc("INTRO-2", "Introduction"),
+                media_type="application/pdf",
+            )
+            store.review(second["id"], "approve", "reviewer-1")
+
+            pending_only = store.create_import(
+                "Introduction-3.pdf",
+                b"%PDF-1.4 intro 3",
+                self._doc("INTRO-3", "Introduction"),
+                media_type="application/pdf",
+            )
+
+            matches = store.find_uploaded_files("Introduction")
+            self.assertEqual(len(matches), 2)
+            self.assertEqual(
+                {m["filename"] for m in matches},
+                {"Introduction-1.pdf", "Introduction-2.pdf"},
+            )
+            self.assertNotIn(pending_only["id"], {m["import_id"] for m in matches})
+
+            pipeline = RAGPipeline.__new__(RAGPipeline)
+            pipeline.upload_store = store
+            disambig = pipeline._disambiguate_open_command("Open Introduction")
+            self.assertIsNotNone(disambig)
+            self.assertEqual(len(disambig["clarification_options"]), 2)
+            self.assertEqual(
+                {opt["question"] for opt in disambig["clarification_options"]},
+                {"Open Introduction-1.pdf", "Open Introduction-2.pdf"},
+            )
+            self.assertIsNone(pipeline._retrieve_for_open_command("Open Introduction"))
+
+            unique = store.create_import(
+                "Great-Horned Owls.pdf",
+                b"%PDF-1.4 owl",
+                self._doc("OWL-1", "Great-Horned Owls"),
+                media_type="application/pdf",
+            )
+            store.review(unique["id"], "approve", "reviewer-1")
+            self.assertIsNone(
+                pipeline._disambiguate_open_command("Open Great-Horned Owls")
+            )
+
+    def test_extract_clarification_options_parses_option_lines(self):
+        clean, options = _extract_clarification_options(
+            "Multiple documents match your request. Which one do you mean?\n"
+            "Option: Open Introduction-1.pdf\n"
+            "- Option: Open Introduction-2.pdf\n"
+        )
+        self.assertEqual(
+            clean,
+            "Multiple documents match your request. Which one do you mean?",
+        )
+        self.assertEqual(
+            options,
+            [
+                {"label": "Open Introduction-1.pdf", "question": "Open Introduction-1.pdf"},
+                {"label": "Open Introduction-2.pdf", "question": "Open Introduction-2.pdf"},
+            ],
+        )
+
+        normal_text = "Cats are small domestic mammals.\n\nSource: [Cats]"
+        kept, none_opts = _extract_clarification_options(normal_text)
+        self.assertEqual(kept, normal_text)
+        self.assertEqual(none_opts, [])
+
+    def test_categories_endpoint_prioritizes_upload_and_staged_categories(self):
+        from fastapi.testclient import TestClient
+        from src.api import conn as api_conn
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            store = ManualUploadStore(
+                root / "uploads.sqlite3",
+                root / "uploads",
+                root / "dataset",
+                root / "audit.jsonl",
+            )
+            (root / "dataset" / "record" / "dailywarmups-1").mkdir(parents=True)
+            staged = store.create_import(
+                "notes.pdf",
+                b"%PDF-1.4 notes",
+                self._doc("NOTE-1", "Notes", category="biology-notes"),
+                media_type="application/pdf",
+            )
+            rejected = store.create_import(
+                "skip.pdf",
+                b"%PDF-1.4 skip",
+                self._doc("SKIP-1", "Skip", category="rejected-cat"),
+                media_type="application/pdf",
+            )
+            store.review(rejected["id"], "reject", "reviewer-1")
+
+            engine = Mock()
+            engine.chunks = [
+                {"category": "features"},
+                {"category": "dailywarmups-1"},
+                {"category": "product"},
+            ]
+            with patch.object(api_conn, "upload_store", store), patch.object(
+                api_conn, "get_engine", return_value=engine
+            ) as get_engine_mock:
+                client = TestClient(api_conn.app)
+                response = client.get("/categories")
+                upload_response = client.get("/categories", params={"scope": "upload"})
+
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(
+                response.json()["categories"],
+                ["biology-notes", "dailywarmups-1", "features", "product"],
+            )
+            self.assertEqual(upload_response.status_code, 200)
+            self.assertEqual(
+                upload_response.json(),
+                {"categories": ["biology-notes", "dailywarmups-1"]},
+            )
+            get_engine_mock.assert_called_once()
+            self.assertIsNotNone(staged["id"])
+
+    def test_upload_popup_renders_searchable_category_selectbox(self):
+        from streamlit.testing.v1 import AppTest
+
+        with patch(
+            "src.frontend.components.upload._load_existing_categories",
+            return_value=["dailywarmups-1"],
+        ):
+            app = AppTest.from_function(UploadReviewQueueTests._run_review_app)
+            app.session_state["pending_dataset_imports"] = []
+            app.run()
+
+        self.assertEqual(len(app.selectbox), 1)
+        box = app.selectbox[0]
+        self.assertEqual(box.label, "Category")
+        self.assertEqual(box.options, ["dailywarmups-1"])
+        self.assertEqual(box.value, "dailywarmups-1")
 
 
 if __name__ == "__main__":

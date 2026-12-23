@@ -11,4 +11,5 @@ __pycache__/
 /data/manual_uploads.sqlite3
 /data/uploads/
 /data/tts_cache/
+/data/dataset/record/
 .ipynb_checkpoints/

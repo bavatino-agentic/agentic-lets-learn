@@ -51,7 +51,8 @@ def load_chunks() -> list[dict]:
 
 def format_context(chunks: list[dict]) -> str:
     return "\n\n---\n\n".join(
-        f"[{chunk['meta']['doc_id']} | {chunk['meta'].get('section', 'document')}]\n"
+        f"[{chunk['meta']['doc_id']}]\n"
+        f"Section: {chunk['meta'].get('section', 'document')}\n"
         f"{chunk['text']}"
         for chunk in chunks
     )

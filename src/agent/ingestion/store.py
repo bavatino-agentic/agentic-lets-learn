@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import mimetypes
 import os
 import re
 import sqlite3
@@ -18,6 +19,50 @@ from src.agent.settings import (
     UPLOAD_DB_PATH,
     UPLOAD_DIR,
 )
+
+_OPEN_FILE_EXPLICIT_PATTERN = re.compile(
+    r"^(?:please\s+|can you\s+|could you\s+)?"
+    r"(?:open|read|show|view)\s+(?:the\s+)?(?:file|document|pdf|attachment)\s+(.+)$",
+    re.IGNORECASE,
+)
+_OPEN_FILE_BARE_PATTERN = re.compile(
+    r"^(?:please\s+|can you\s+|could you\s+)?open\s+(.+)$",
+    re.IGNORECASE,
+)
+
+
+def parse_open_file_command(question: str) -> tuple[str, bool] | None:
+    """Parse an 'Open <filename>' command into (target, explicit_file_keyword)."""
+    text = re.sub(r"\s+", " ", (question or "").strip())
+    if not text:
+        return None
+    explicit_match = _OPEN_FILE_EXPLICIT_PATTERN.match(text)
+    if explicit_match:
+        target = _clean_open_target(explicit_match.group(1))
+        return (target, True) if target else None
+    bare_match = _OPEN_FILE_BARE_PATTERN.match(text)
+    if bare_match:
+        target = _clean_open_target(bare_match.group(1))
+        return (target, False) if target else None
+    return None
+
+
+def _clean_open_target(raw: str) -> str:
+    value = raw.strip().rstrip(".!?")
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in {'"', "'"}:
+        value = value[1:-1].strip()
+    return value.strip()
+
+
+def _normalize_lookup(value: str) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", (value or "").casefold()).strip()
+
+
+def _guess_media_type(filename: str, media_type: str | None = None) -> str:
+    if media_type and media_type != "application/octet-stream":
+        return media_type
+    guessed, _ = mimetypes.guess_type(filename)
+    return guessed or media_type or "application/octet-stream"
 
 
 class ManualUploadStore:
@@ -44,6 +89,7 @@ class ManualUploadStore:
                     id TEXT PRIMARY KEY,
                     filename TEXT NOT NULL,
                     original_path TEXT NOT NULL,
+                    media_type TEXT,
                     content_sha256 TEXT NOT NULL,
                     record_key TEXT NOT NULL,
                     extracted_json TEXT NOT NULL,
@@ -61,6 +107,10 @@ class ManualUploadStore:
                     record_key TEXT PRIMARY KEY,
                     document_json TEXT NOT NULL,
                     output_path TEXT NOT NULL,
+                    import_id TEXT,
+                    source_filename TEXT,
+                    original_path TEXT,
+                    media_type TEXT,
                     approved_at TEXT NOT NULL,
                     approved_by TEXT NOT NULL
                 );
@@ -74,16 +124,92 @@ class ManualUploadStore:
                 );
                 """
             )
+            self._ensure_column(connection, "dataset_imports", "media_type", "TEXT")
+            self._ensure_column(connection, "approved_dataset_records", "import_id", "TEXT")
+            self._ensure_column(
+                connection, "approved_dataset_records", "source_filename", "TEXT"
+            )
+            self._ensure_column(
+                connection, "approved_dataset_records", "original_path", "TEXT"
+            )
+            self._ensure_column(
+                connection, "approved_dataset_records", "media_type", "TEXT"
+            )
+            self._backfill_file_links(connection)
             self._migrate_approved_filenames(connection)
+
+    @staticmethod
+    def _ensure_column(
+        connection: sqlite3.Connection,
+        table: str,
+        column: str,
+        definition: str,
+    ) -> None:
+        existing = {
+            row["name"]
+            for row in connection.execute(f"PRAGMA table_info({table})").fetchall()
+        }
+        if column not in existing:
+            connection.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
+
+    def _backfill_file_links(self, connection: sqlite3.Connection) -> None:
+        import_rows = connection.execute(
+            "SELECT id, filename, media_type FROM dataset_imports "
+            "WHERE media_type IS NULL OR media_type = ''"
+        ).fetchall()
+        for row in import_rows:
+            connection.execute(
+                "UPDATE dataset_imports SET media_type = ? WHERE id = ?",
+                (_guess_media_type(row["filename"]), row["id"]),
+            )
+
+        approved_rows = connection.execute(
+            "SELECT record_key, import_id, source_filename, original_path, media_type "
+            "FROM approved_dataset_records "
+            "WHERE import_id IS NULL OR source_filename IS NULL "
+            "OR original_path IS NULL OR media_type IS NULL"
+        ).fetchall()
+        for approved in approved_rows:
+            import_row = connection.execute(
+                """
+                SELECT id, filename, original_path, media_type
+                FROM dataset_imports
+                WHERE record_key = ? AND status = 'approved'
+                ORDER BY reviewed_at DESC
+                LIMIT 1
+                """,
+                (approved["record_key"],),
+            ).fetchone()
+            if not import_row:
+                continue
+            connection.execute(
+                """
+                UPDATE approved_dataset_records
+                SET import_id = ?, source_filename = ?, original_path = ?, media_type = ?
+                WHERE record_key = ?
+                """,
+                (
+                    import_row["id"],
+                    import_row["filename"],
+                    import_row["original_path"],
+                    _guess_media_type(
+                        import_row["filename"], import_row["media_type"]
+                    ),
+                    approved["record_key"],
+                ),
+            )
 
     def create_import(
         self,
         filename: str,
         content: bytes,
         document: ExtractedDatasetDocument,
+        media_type: str | None = None,
     ) -> dict:
         import_id = uuid.uuid4().hex
         safe_name = self._safe_filename(filename)
+        resolved_media_type = _guess_media_type(safe_name, media_type)
+        content_sha256 = hashlib.sha256(content).hexdigest()
         target_dir = self.upload_dir / import_id
         target_dir.mkdir(parents=True, exist_ok=False)
         original_path = target_dir / safe_name
@@ -101,15 +227,17 @@ class ManualUploadStore:
             connection.execute(
                 """
                 INSERT INTO dataset_imports (
-                    id, filename, original_path, content_sha256, record_key,
-                    extracted_json, current_json, changes_json, status, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)
+                    id, filename, original_path, media_type, content_sha256,
+                    record_key, extracted_json, current_json, changes_json,
+                    status, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)
                 """,
                 (
                     import_id,
                     safe_name,
                     str(original_path),
-                    hashlib.sha256(content).hexdigest(),
+                    resolved_media_type,
+                    content_sha256,
                     document.record_key,
                     json.dumps(extracted, ensure_ascii=False),
                     json.dumps(current, ensure_ascii=False) if current else None,
@@ -124,7 +252,8 @@ class ManualUploadStore:
                 "system",
                 {
                     "record_key": document.record_key,
-                    "content_sha256": hashlib.sha256(content).hexdigest(),
+                    "filename": safe_name,
+                    "content_sha256": content_sha256,
                     "change_count": len(changes),
                 },
             )
@@ -147,6 +276,184 @@ class ManualUploadStore:
                 "SELECT * FROM dataset_imports WHERE id = ?", (import_id,)
             ).fetchone()
         return self._serialize_import(row) if row else None
+
+    def get_import_file(self, import_id: str) -> dict | None:
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT * FROM dataset_imports WHERE id = ?", (import_id,)
+            ).fetchone()
+            approved = (
+                connection.execute(
+                    "SELECT output_path FROM approved_dataset_records WHERE import_id = ?",
+                    (import_id,),
+                ).fetchone()
+                if row
+                else None
+            )
+        if not row:
+            return None
+        resolved_path = self._resolve_upload_path(
+            row["id"], row["filename"], row["original_path"]
+        )
+        if resolved_path is None:
+            return None
+        extracted = json.loads(row["extracted_json"])
+        return {
+            "import_id": row["id"],
+            "filename": row["filename"],
+            "media_type": _guess_media_type(row["filename"], row["media_type"]),
+            "original_path": str(resolved_path),
+            "title": extracted.get("title", Path(row["filename"]).stem),
+            "record_key": row["record_key"],
+            "category": extracted.get("category", ""),
+            "status": row["status"],
+            "url": f"/datasets/imports/{row['id']}/file",
+            "output_path": approved["output_path"] if approved else None,
+        }
+
+    def list_openable_files(self) -> list[dict]:
+        with self._connect() as connection:
+            approved_rows = connection.execute(
+                """
+                SELECT a.record_key, a.document_json, a.output_path,
+                       a.import_id, a.source_filename, a.original_path,
+                       a.media_type, a.approved_at AS sort_time
+                FROM approved_dataset_records a
+                ORDER BY a.approved_at DESC
+                """
+            ).fetchall()
+            pending_rows = connection.execute(
+                """
+                SELECT id, filename, original_path, media_type, record_key,
+                       extracted_json, status, created_at AS sort_time
+                FROM dataset_imports
+                WHERE status = 'pending'
+                ORDER BY created_at DESC
+                """
+            ).fetchall()
+
+        results: list[dict] = []
+        seen_imports: set[str] = set()
+        for row in approved_rows:
+            import_id = row["import_id"]
+            filename = row["source_filename"]
+            if not import_id or not filename:
+                continue
+            resolved_path = self._resolve_upload_path(
+                import_id, filename, row["original_path"]
+            )
+            if resolved_path is None:
+                continue
+            document = json.loads(row["document_json"])
+            seen_imports.add(import_id)
+            results.append(
+                {
+                    "import_id": import_id,
+                    "filename": filename,
+                    "media_type": _guess_media_type(filename, row["media_type"]),
+                    "original_path": str(resolved_path),
+                    "title": document.get("title", Path(filename).stem),
+                    "record_key": row["record_key"],
+                    "category": document.get("category", ""),
+                    "status": "approved",
+                    "url": f"/datasets/imports/{import_id}/file",
+                    "output_path": row["output_path"],
+                }
+            )
+        for row in pending_rows:
+            if row["id"] in seen_imports:
+                continue
+            resolved_path = self._resolve_upload_path(
+                row["id"], row["filename"], row["original_path"]
+            )
+            if resolved_path is None:
+                continue
+            extracted = json.loads(row["extracted_json"])
+            results.append(
+                {
+                    "import_id": row["id"],
+                    "filename": row["filename"],
+                    "media_type": _guess_media_type(
+                        row["filename"], row["media_type"]
+                    ),
+                    "original_path": str(resolved_path),
+                    "title": extracted.get("title", Path(row["filename"]).stem),
+                    "record_key": row["record_key"],
+                    "category": extracted.get("category", ""),
+                    "status": row["status"],
+                    "url": f"/datasets/imports/{row['id']}/file",
+                    "output_path": None,
+                }
+            )
+        return results
+
+    def find_uploaded_files(self, query: str) -> list[dict]:
+        cleaned = _clean_open_target(query)
+        if not cleaned:
+            return []
+        query_lower = cleaned.casefold()
+        query_norm = _normalize_lookup(cleaned)
+        query_tokens = [token for token in query_norm.split() if token]
+        if not query_norm:
+            return []
+
+        candidates = self.list_openable_files()
+        scored: list[tuple[tuple[int, int, int, int], dict]] = []
+        for idx, item in enumerate(candidates):
+            filename = item["filename"]
+            stem = Path(filename).stem
+            title = item.get("title", "")
+            record_key = item.get("record_key", "")
+            filename_lower = filename.casefold()
+            stem_lower = stem.casefold()
+            stem_norm = _normalize_lookup(stem)
+            title_norm = _normalize_lookup(title)
+            record_norm = _normalize_lookup(record_key)
+            filename_norm = _normalize_lookup(filename)
+            status_rank = 0 if item["status"] == "approved" else 1
+
+            tier: int | None = None
+            length_diff = 0
+            if filename_lower == query_lower:
+                tier = 0
+            elif stem_lower == query_lower:
+                tier = 1
+            elif query_norm in {stem_norm, title_norm, record_norm}:
+                tier = 2
+            elif (
+                query_norm in stem_norm
+                or query_norm in title_norm
+                or query_norm in filename_norm
+            ):
+                tier = 3
+                length_diff = min(
+                    abs(len(value) - len(query_norm))
+                    for value in (stem_norm, title_norm, filename_norm)
+                    if query_norm in value
+                )
+            elif query_tokens and all(
+                token in f"{stem_norm} {title_norm} {filename_norm}".split()
+                for token in query_tokens
+            ):
+                tier = 4
+                length_diff = abs(len(stem_norm) - len(query_norm))
+
+            if tier is not None:
+                scored.append(((tier, status_rank, length_diff, idx), item))
+
+        if not scored:
+            return []
+        scored.sort(key=lambda entry: entry[0])
+        best_tier, best_status = scored[0][0][0], scored[0][0][1]
+        return [
+            item
+            for (tier, status_rank, _, _), item in scored
+            if tier == best_tier and status_rank == best_status
+        ]
+
+    def find_uploaded_file(self, query: str) -> dict | None:
+        matches = self.find_uploaded_files(query)
+        return matches[0] if matches else None
 
     def review(
         self,
@@ -179,6 +486,10 @@ class ManualUploadStore:
             output_path = None
             if decision == "approve":
                 document = json.loads(row["extracted_json"])
+                resolved_media_type = _guess_media_type(
+                    row["filename"], row["media_type"]
+                )
+
                 previous = connection.execute(
                     "SELECT output_path FROM approved_dataset_records WHERE record_key = ?",
                     (row["record_key"],),
@@ -211,11 +522,17 @@ class ManualUploadStore:
                 connection.execute(
                     """
                     INSERT INTO approved_dataset_records (
-                        record_key, document_json, output_path, approved_at, approved_by
-                    ) VALUES (?, ?, ?, ?, ?)
+                        record_key, document_json, output_path, import_id,
+                        source_filename, original_path, media_type,
+                        approved_at, approved_by
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                     ON CONFLICT(record_key) DO UPDATE SET
                         document_json = excluded.document_json,
                         output_path = excluded.output_path,
+                        import_id = excluded.import_id,
+                        source_filename = excluded.source_filename,
+                        original_path = excluded.original_path,
+                        media_type = excluded.media_type,
                         approved_at = excluded.approved_at,
                         approved_by = excluded.approved_by
                     """,
@@ -223,6 +540,10 @@ class ManualUploadStore:
                         row["record_key"],
                         json.dumps(document, ensure_ascii=False),
                         str(output_path),
+                        row["id"],
+                        row["filename"],
+                        row["original_path"],
+                        resolved_media_type,
                         reviewed_at,
                         reviewer,
                     ),
@@ -295,7 +616,7 @@ class ManualUploadStore:
             raise ValueError("category must contain letters or digits")
         source_stem = Path(self._safe_filename(source_filename)).stem
         filename = f"{source_stem or 'upload'}.txt"
-        output_dir = self.dataset_dir / "upload" / category
+        output_dir = self.dataset_dir / "record" / category
         output_dir.mkdir(parents=True, exist_ok=True)
         return output_dir / filename
 
@@ -401,6 +722,8 @@ class ManualUploadStore:
         return {
             "id": row["id"],
             "filename": row["filename"],
+            "media_type": _guess_media_type(row["filename"], row["media_type"]),
+            "file_url": f"/datasets/imports/{row['id']}/file",
             "content_sha256": row["content_sha256"],
             "record_key": row["record_key"],
             "extracted": json.loads(row["extracted_json"]),
@@ -412,6 +735,23 @@ class ManualUploadStore:
             "reviewer": row["reviewer"],
             "review_reason": row["review_reason"],
         }
+
+    def _resolve_upload_path(
+        self, import_id: str, filename: str, stored_path: str | None
+    ) -> Path | None:
+        root = self.upload_dir.resolve()
+        candidates: list[Path] = []
+        if stored_path:
+            candidates.append(Path(stored_path))
+        candidates.append(self.upload_dir / import_id / filename)
+        for candidate in candidates:
+            try:
+                resolved = candidate.resolve()
+            except OSError:
+                continue
+            if root in resolved.parents and resolved.is_file():
+                return resolved
+        return None
 
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
@@ -442,7 +782,7 @@ def diff_records(current: dict | None, proposed: dict) -> list[dict]:
         return [
             {"field": field, "before": None, "after": value}
             for field, value in proposed.items()
-            if value not in (None, "", [])
+            if value not in (None, "", [], {})
         ]
 
     differences = []
