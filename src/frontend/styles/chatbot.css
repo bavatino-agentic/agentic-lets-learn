@@ -1667,7 +1667,7 @@ body[data-theme="dark"] .st-key-theme_toggle_toolbar button {
 
 body[data-theme="dark"] .st-key-open_upload_popup button {
     border-color: rgba(167, 139, 250, 0.6);
-    background: var(--sidebar-control);
+    background: var(--surface-raised);
     color: var(--on-accent);
     box-shadow: none;
 }
@@ -1684,13 +1684,13 @@ body[data-theme="dark"] .st-key-theme_toggle_toolbar button:hover {
 
 body[data-theme="dark"] .st-key-open_upload_popup button:hover {
     border-color: var(--brand-purple);
-    background: var(--sidebar-control-hover);
+    background: var(--dark-control-hover);
     color: var(--on-accent);
 }
 
 body[data-theme="dark"]:has(.st-key-knowledge_upload_drawer) .st-key-open_upload_popup button {
     border-color: var(--brand-cyan);
-    background: var(--brand-purple-hover);
+    background: var(--surface-raised);
     color: var(--on-accent);
 }
 
