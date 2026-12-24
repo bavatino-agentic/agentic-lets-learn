@@ -21,9 +21,15 @@ def request_store():
 
 
 @st.cache_data
-def load_png_data_uri(path: str) -> str:
+def _load_png_data_uri_cached(path: str, mtime_ns: int) -> str:
+    del mtime_ns
     image = Path(path).read_bytes()
     return f"data:image/png;base64,{base64.b64encode(image).decode('ascii')}"
+
+
+def load_png_data_uri(path: str) -> str:
+    file_path = Path(path)
+    return _load_png_data_uri_cached(str(file_path), file_path.stat().st_mtime_ns)
 
 
 @st.cache_data
