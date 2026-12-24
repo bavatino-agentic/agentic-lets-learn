@@ -397,11 +397,34 @@ The file is created when the application starts and is excluded from Git.
 | ModuleNotFoundError | Run pip install -r requirements.txt |
 | No APIs key found error | Check .env exists, and key has no extra spaces |
 | Browser does not open | Go to <http://localhost:8501> manually |
-| Port already in use | Restart machine, or change ports in main.py |
+| Port already in use | Stop the old server on ports `8000` / `8501` (see below), or change ports in `main.py` |
 | 503 model or endpoint not found | For Gemini, set `LLM_API_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/` and verify `LLM_MODEL`; restart the app after editing `.env`. |
 | Index builds every time | Do not delete data/index_store/ between runs |
 | Slow first startup | Normal — embedding ~30 docs takes ~30 seconds once |
 | UI changes do not take effect | Restart the frontend (`streamlit run src/frontend/index.py`) |
 | APIs errors | restart APIs (`uvicorn src.api.conn:app --port 8000`) |
+
+### Stopping an existing server (ports 8000 / 8501)
+
+If `python main.py` reports that port `8000` (API) or `8501` (Streamlit) is already in use, stop the old process before starting again:
+
+- **PowerShell (fastest):**
+
+  ```powershell
+  Get-NetTCPConnection -LocalPort 8000,8501 -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique | ForEach-Object { Stop-Process -Id $_ -Force }
+  ```
+
+- **Command Prompt (`cmd`):**
+
+  ```cmd
+  netstat -ano | findstr ":8000 :8501"
+  taskkill /PID <PID> /F
+  ```
+
+  Replace `<PID>` with the process ID shown in the last column.
+
+- **Task Manager:** Press `Ctrl+Shift+Esc`, open **Details** (or **Processes**), select the old `python.exe` / `streamlit.exe` process, and click **End task**.
+
+After stopping the old server, run `python main.py` again. Pressing `Ctrl+C` in `python main.py` automatically terminates both the API and Streamlit child processes.
 
 ---

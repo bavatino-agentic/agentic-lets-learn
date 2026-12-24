@@ -201,17 +201,116 @@ def format_answer(answer: str, source_links: dict | None = None) -> str:
     return _SOURCE_LINE_PATTERN.sub(_replace_source_line, spaced_answer)
 
 
+_LIST_OR_BLOCK_PREFIX = re.compile(
+    r"^\s*(?:[-*+•]\s+|\d+[.)]\s+|#{1,6}\s+|```|>)"
+)
+_LEADING_TRANSITION_PATTERN = re.compile(
+    r"^(?:(?:sure|certainly|of course|absolutely|yes|here(?:'s| is| are)|"
+    r"below (?:is|are)|the following|"
+    r"based on (?:the )?(?:provided |available )?(?:context|documents?|documentation|information)|"
+    r"according to (?:the )?(?:provided |available )?(?:context|documents?|documentation)|"
+    r"assuming\b|to answer your question|key points(?: to remember)?|the key\b|"
+    r"in summary|to summarize)\b)",
+    re.IGNORECASE,
+)
+_TRAILING_FILLER_PATTERN = re.compile(
+    r"^(?:let me know if\b|please let me know\b|feel free to\b|"
+    r"if you (?:need|want|would like|have)\b|hope this helps\b|would you like\b|"
+    r"do you want me to\b|note:|please note\b|assumptions?:|assuming\b|"
+    r"disclaimer:)",
+    re.IGNORECASE,
+)
+
+
+def _extract_main_speech_content(body_raw: str) -> str:
+    """Drop leading transition/assumption lines and trailing filler paragraphs."""
+    normalized = (body_raw or "").replace("\r\n", "\n").replace("\r", "\n").strip()
+    if not normalized:
+        return ""
+    blocks = [block.strip() for block in re.split(r"\n\s*\n", normalized) if block.strip()]
+    if not blocks:
+        return ""
+
+    first_lines = blocks[0].splitlines()
+    if (
+        len(first_lines) >= 2
+        and not _LIST_OR_BLOCK_PREFIX.match(first_lines[0])
+        and _LIST_OR_BLOCK_PREFIX.match(first_lines[1])
+    ):
+        lead_line = first_lines[0].strip()
+        if lead_line.endswith(":") or (
+            len(lead_line) <= 220 and _LEADING_TRANSITION_PATTERN.match(lead_line)
+        ):
+            blocks = [lead_line, "\n".join(first_lines[1:]).strip(), *blocks[1:]]
+
+    while len(blocks) > 1:
+        first = blocks[0]
+        if _LIST_OR_BLOCK_PREFIX.match(first):
+            break
+        if first.endswith(":") or (
+            len(first) <= 220 and _LEADING_TRANSITION_PATTERN.match(first)
+        ):
+            blocks.pop(0)
+        else:
+            break
+
+    while len(blocks) > 1:
+        last = blocks[-1]
+        if _LIST_OR_BLOCK_PREFIX.match(last):
+            break
+        if _TRAILING_FILLER_PATTERN.match(last):
+            blocks.pop()
+        else:
+            break
+
+    if not blocks:
+        return normalized
+    return "\n\n".join(blocks)
+
+
 def prepare_tts_text(text: str, max_length: int = 5000) -> str:
-    """Normalize Markdown answer text into a single-line string for speech."""
-    cleaned = re.sub(r"```[\s\S]*?```", " Code block omitted. ", text or "")
+    """Normalize main answer Markdown into a single-line string for speech."""
+    main_text = _extract_main_speech_content(text)
+    if not main_text:
+        return ""
+    cleaned = re.sub(r"```[\s\S]*?```", " Code block omitted. ", main_text)
     cleaned = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", cleaned)
-    cleaned = re.sub(r"(?m)^\s*[-*+]\s+", "", cleaned)
-    cleaned = re.sub(r"[#*`_~>|]", "", cleaned)
     cleaned = cleaned.replace(r"\$", "$")
-    cleaned = re.sub(r"\s+", " ", cleaned).strip()
-    if len(cleaned) <= max_length:
-        return cleaned
-    clipped = cleaned[:max_length]
+    cleaned = re.sub(r"[#*`_~>|]", "", cleaned)
+
+    segments: list[str] = []
+    for block in re.split(r"\n\s*\n", cleaned):
+        current: list[str] = []
+        for raw_line in block.splitlines():
+            line = raw_line.strip()
+            if not line:
+                continue
+            bullet_match = re.match(r"^(?:[-*+•]\s+|\d+[.)]\s+)(.*)$", line)
+            if bullet_match:
+                if current:
+                    segments.append(" ".join(current))
+                    current = []
+                item_text = bullet_match.group(1).strip()
+                if item_text:
+                    current.append(item_text)
+            else:
+                current.append(line)
+        if current:
+            segments.append(" ".join(current))
+
+    normalized_segments: list[str] = []
+    for index, seg in enumerate(segments):
+        seg = re.sub(r"\s+", " ", seg).strip()
+        if not seg:
+            continue
+        if index < len(segments) - 1 and seg[-1] not in ".!?:;,":
+            seg = f"{seg}."
+        normalized_segments.append(seg)
+
+    speech = re.sub(r"\s+", " ", " ".join(normalized_segments)).strip()
+    if len(speech) <= max_length:
+        return speech
+    clipped = speech[:max_length]
     sentence_end = max(clipped.rfind("."), clipped.rfind("!"), clipped.rfind("?"))
     if sentence_end >= max_length // 2:
         return clipped[: sentence_end + 1].strip()
@@ -275,11 +374,19 @@ def build_answer_footer_html(
         tts_html = (
             '<div class="tts-player" data-tts-state="idle">'
             '<span class="tts-status-label" aria-live="polite"></span>'
+            '<div class="tts-controls">'
+            '<button type="button" class="tts-speed-btn" '
+            'aria-label="Voice speed 1x" title="Change voice speed">1x</button>'
+            '<button type="button" class="tts-stop-btn" '
+            'aria-label="Stop reading" title="Stop">'
+            '<span class="tts-stop-icon" aria-hidden="true"></span>'
+            "</button>"
             '<button type="button" class="tts-play-btn" '
             f'data-tts-text="{safe_tts_text}" '
             'aria-label="Listen to answer" title="Listen to answer">'
             '<span class="tts-btn-icon" aria-hidden="true"></span>'
-            "</button></div>"
+            "</button>"
+            "</div></div>"
         )
     return f'<div class="answer-footer-row">{source_html}{tts_html}</div>'
 

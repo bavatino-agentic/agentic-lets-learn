@@ -4,11 +4,12 @@ Starts the FastAPI backend and Streamlit frontend together.
 Usage: python main.py
 """
 
+import atexit
+import socket
 import subprocess
 import sys
 import time
 import os
-import threading
 import webbrowser
 from pathlib import Path
 
@@ -70,38 +71,71 @@ print("\n" +"=" * 55)
 print("  Let's Learn - Agentic Learning Platform")
 print("=" * 55 + "\n")
 
-def run_api():
+_child_processes: list[subprocess.Popen] = []
+
+
+def _is_port_in_use(port: int) -> bool:
+    """Return True if a local process is already accepting connections on port."""
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=0.5):
+            return True
+    except OSError:
+        return False
+
+
+def shutdown_processes() -> None:
+    """Terminate any running API/UI child processes started by this launcher."""
+    while _child_processes:
+        proc = _child_processes.pop()
+        if proc.poll() is not None:
+            continue
+        try:
+            proc.terminate()
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait(timeout=5)
+        except OSError:
+            pass
+
+
+atexit.register(shutdown_processes)
+
+
+def start_api() -> subprocess.Popen:
     """Start the FastAPI backend."""
-    result = subprocess.run([
+    proc = subprocess.Popen([
         sys.executable, "-m", "uvicorn",
         "src.api.conn:app",
         "--host", "0.0.0.0",
         "--port", str(API_PORT),
         "--log-level", "warning",  # quiet — only show warnings+
     ])
-    if result.returncode:
-        issue_logger.error("API server exited with status %s", result.returncode)
+    _child_processes.append(proc)
+    return proc
 
 
-def run_streamlit():
+def start_streamlit() -> subprocess.Popen:
     """Start the Streamlit frontend."""
-    result = subprocess.run([
+    proc = subprocess.Popen([
         sys.executable, "-m", "streamlit", "run",
         str(Path(__file__).resolve().parent / "src" / "frontend" / "index.py"),
         "--server.port", str(STREAMLIT_PORT),
         "--server.headless", "true",
         "--browser.gatherUsageStats", "false",
     ])
-    if result.returncode:
-        issue_logger.error("Chatbot UI exited with status %s", result.returncode)
+    _child_processes.append(proc)
+    return proc
 
 
-def wait_for_api(timeout=60):
-    """Wait until the API is responding."""
+def wait_for_api(api_proc: subprocess.Popen, timeout=60):
+    """Wait until the API is responding or its process exits."""
     import urllib.request
-    import urllib.error
     start = time.time()
     while time.time() - start < timeout:
+        if api_proc.poll() is not None:
+            issue_logger.error("API server exited with status %s", api_proc.returncode)
+            return False
         try:
             urllib.request.urlopen(f"{API_URL}/health", timeout=2)
             return True
@@ -110,41 +144,64 @@ def wait_for_api(timeout=60):
     return False
 
 
-# ── Start API in background thread ────────────────────────────────────────────
-print("Starting API server...")
-api_thread = threading.Thread(target=run_api, daemon=True)
-api_thread.start()
-
-# ── Wait for API to be ready ──────────────────────────────────────────────────
-print("Building or loading document index (first run may take ~30 seconds)...")
-if not wait_for_api(timeout=120):
-    issue_logger.error("API server did not become ready within 120 seconds")
-    print("ERROR: API did not start in time. Check for errors above.")
+# ── Ensure ports are free so we never connect to a stale server ───────────────
+busy_ports = [port for port in (API_PORT, STREAMLIT_PORT) if _is_port_in_use(port)]
+if busy_ports:
+    ports_label = ", ".join(str(port) for port in busy_ports)
+    issue_logger.error("Launcher aborted: port(s) already in use: %s", ports_label)
+    print(
+        f"ERROR: Port(s) {ports_label} already in use by an existing process.\n"
+        "Stop the old server(s) first so the latest code loads cleanly, then run python main.py again."
+    )
     sys.exit(1)
 
-print(f"API ready at {API_URL}")
-print(f"API docs at {API_URL}/docs")
-
-# ── Start Streamlit in background thread ──────────────────────────────────────
-print()
-print("Starting chatbot UI...")
-ui_thread = threading.Thread(target=run_streamlit, daemon=True)
-ui_thread.start()
-
-# ── Wait a moment then open browser ──────────────────────────────────────────
-time.sleep(1)
-print("\n"+ "=" * 55)
-print(f"  Chatbot:  {FRONTEND_URL}")
-print(f"  API docs: {API_URL}/docs")
-print("\n     *Press Ctrl+C to stop.")
-print("=" * 55 + "\n")
-
-
-webbrowser.open(FRONTEND_URL)
-
-# ── Keep running ──────────────────────────────────────────────────────────────
 try:
+    # ── Start API process ─────────────────────────────────────────────────────
+    print("Starting API server...")
+    api_proc = start_api()
+
+    # ── Wait for API to be ready ──────────────────────────────────────────────
+    print("Building or loading document index (first run may take ~30 seconds)...")
+    if not wait_for_api(api_proc, timeout=120):
+        issue_logger.error("API server did not become ready within 120 seconds")
+        print("ERROR: API did not start in time. Check for errors above.")
+        sys.exit(1)
+
+    print(f"API ready at {API_URL}")
+    print(f"API docs at {API_URL}/docs")
+
+    # ── Start Streamlit process ───────────────────────────────────────────────
+    print()
+    print("Starting chatbot UI...")
+    ui_proc = start_streamlit()
+
+    # ── Verify Streamlit did not exit immediately ─────────────────────────────
+    time.sleep(1.5)
+    if ui_proc.poll() is not None:
+        issue_logger.error("Chatbot UI exited with status %s", ui_proc.returncode)
+        print(f"ERROR: Chatbot UI failed to start (exit code {ui_proc.returncode}). Check errors above.")
+        sys.exit(1)
+
+    print("\n" + "=" * 55)
+    print(f"  Chatbot:  {FRONTEND_URL}")
+    print(f"  API docs: {API_URL}/docs")
+    print("\n     *Press Ctrl+C to stop.")
+    print("=" * 55 + "\n")
+
+    webbrowser.open(FRONTEND_URL)
+
+    # ── Keep running ──────────────────────────────────────────────────────────
     while True:
+        if api_proc.poll() is not None:
+            issue_logger.error("API server exited with status %s", api_proc.returncode)
+            print(f"ERROR: API server stopped unexpectedly (exit code {api_proc.returncode}).")
+            sys.exit(1)
+        if ui_proc.poll() is not None:
+            issue_logger.error("Chatbot UI exited with status %s", ui_proc.returncode)
+            print(f"ERROR: Chatbot UI stopped unexpectedly (exit code {ui_proc.returncode}).")
+            sys.exit(1)
         time.sleep(1)
 except KeyboardInterrupt:
     print("\nShutting down. See you next time.")
+finally:
+    shutdown_processes()

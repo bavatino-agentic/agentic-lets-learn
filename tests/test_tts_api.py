@@ -160,13 +160,56 @@ class ChatTTSHelperTests(unittest.TestCase):
         )
         self.assertEqual(
             prepare_tts_text(raw),
-            "Intro Docs and code. Code block omitted. First item Second item",
+            "Intro Docs and code. Code block omitted. First item. Second item",
         )
 
         long_text = ("Sentence one. " * 400).strip()
         truncated = prepare_tts_text(long_text, max_length=5000)
         self.assertLessEqual(len(truncated), 5000)
         self.assertTrue(truncated.endswith("."))
+
+    def test_prepare_tts_text_excludes_transition_and_assumption_framing(self):
+        from src.frontend.components.chat import prepare_tts_text
+
+        northstar = (
+            "Key points to remember about NorthStar Retail Group for your discussion "
+            "with the sponsor include:\n\n"
+            "* **Leadership and Culture:** Pragmatic and operations-focused.\n"
+            "* **Stakeholder Dynamics:**\n"
+            "  * **Finance:** Wants facts separated from assumptions.\n"
+            "  * **Operations:** Wants more capacity.\n\n"
+            "Note: This assumes no vendor delays."
+        )
+        spoken = prepare_tts_text(northstar)
+        self.assertNotIn("Key points to remember", spoken)
+        self.assertNotIn("Note:", spoken)
+        self.assertIn("Leadership and Culture: Pragmatic and operations-focused.", spoken)
+        self.assertIn("Stakeholder Dynamics:", spoken)
+        self.assertIn("Finance: Wants facts separated from assumptions.", spoken)
+        self.assertIn("Operations: Wants more capacity.", spoken)
+
+        passage_lead = (
+            'Here is the passage for "The Polar Bear":\n'
+            "- Lives in the Arctic.\n"
+            "- Swims well."
+        )
+        self.assertEqual(
+            prepare_tts_text(passage_lead),
+            "Lives in the Arctic. Swims well.",
+        )
+
+        assuming_lead = (
+            "Assuming you mean NorthStar, here are the facts:\n\n"
+            "NorthStar was founded in 2011.\n\n"
+            "Let me know if you need anything else."
+        )
+        self.assertEqual(
+            prepare_tts_text(assuming_lead),
+            "NorthStar was founded in 2011.",
+        )
+
+        single_reply = "You're welcome! Let me know if you need anything else."
+        self.assertEqual(prepare_tts_text(single_reply), single_reply)
 
     def test_build_answer_footer_html_is_single_line_and_escaped(self):
         from src.frontend.components.chat import build_answer_footer_html
@@ -183,6 +226,12 @@ class ChatTTSHelperTests(unittest.TestCase):
         self.assertIn("DOC &lt;1&gt;", html)
         self.assertIn("http://localhost:8000/doc?a=1&amp;b=2", html)
         self.assertIn("<span>plain</span>", html)
+        self.assertIn("tts-controls", html)
+        self.assertIn("tts-play-btn", html)
+        self.assertIn("tts-stop-btn", html)
+        self.assertIn("tts-speed-btn", html)
+        self.assertLess(html.index("tts-speed-btn"), html.index("tts-stop-btn"))
+        self.assertLess(html.index("tts-stop-btn"), html.index("tts-play-btn"))
         self.assertIn(
             'data-tts-text="Say &quot;hello&quot; &amp; &lt;goodbye&gt;"',
             html,
