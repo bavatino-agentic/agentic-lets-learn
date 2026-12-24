@@ -172,10 +172,7 @@ That is it. This single command:
 
 ### Text-to-speech API
 
-`POST /tts` converts text to streamed MP3 audio using Microsoft Edge TTS and
-requires an internet connection. Text is cleaned of Markdown before synthesis.
-The default voice is `en-US-AriaNeural` at speed `0.9`; `speed` ranges from `0.5` to `2.0`.
-Text is limited to 5,000 characters. For example:
+`POST /tts` converts text to streamed MP3 audio using Microsoft Edge TTS (`EdgeTTSProvider`) and requires an internet connection. It supports **75 languages** across **142 regional locales** and **309 neural voices** (see [text_to_speech.txt](data/dataset/faq/features/text_to_speech.txt) for the full language list). Any supported voice can be passed via the `voice` parameter; the default voice is `en-US-AriaNeural` at speed `0.9` (`speed` ranges from `0.5` to `2.0`). Text is cleaned of Markdown before synthesis and limited to 5,000 characters. For example:
 
 ```powershell
 Invoke-WebRequest -Method Post -Uri http://localhost:8000/tts `
@@ -184,14 +181,13 @@ Invoke-WebRequest -Method Post -Uri http://localhost:8000/tts `
   -OutFile speech.mp3
 ```
 
-The service sends the text to Microsoft. If the provider fails after streaming
-has started, the audio response may be incomplete.
+In the chat UI, each assistant answer includes a compact play button at the bottom-right aligned with the `Source:` line (using the default `en-US-AriaNeural` voice). It speaks only the main answer content (filtering out `Source:` lines, lead-in transitions, and trailing notes/disclaimers), caches up to 20 recent answers client-side for instant replay, and expands while playing or paused into an inline control bar with **Speed** (`0.75x`, `0.9x`, `1x`, `1.25x`, `1.5x`, `1.75x`, `2x`; live pitch-preserved adjustment), **Rewind 10s**, **Forward 10s**, **Stop**, and **Play / Pause / Resume**.
+
+The service sends the text to Microsoft. Completed audio is cached server-side under `data/tts_cache/` for instant replay across refreshes and restarts, with LRU eviction bounded by `TTS_CACHE_MAX_MB` (default `50`) and `TTS_CACHE_MAX_FILES` (default `200`). If the provider fails after streaming has started, the audio response may be incomplete and is not cached. A `LocalTTSProvider` placeholder (`TTS_BACKEND=local`) is reserved for future offline engines (such as Kokoro-82M or Piper) and currently returns HTTP `503`.
 
 ### Manual OCR dataset uploads
 
-The Streamlit **Knowledge Uploads** panel, available from the chat composer,
-supports PNG, JPEG, PDF, TXT, CSV, and Markdown files. The configured
-Gemini-compatible vision model:
+The Streamlit **Knowledge Uploads** panel, available from the chat composer, supports PNG, JPEG, PDF, TXT, CSV, and Markdown files. The configured Gemini-compatible vision model:
 
 1.OCRs the upload and extracts a fixed document schema.
 
@@ -201,25 +197,15 @@ Gemini-compatible vision model:
 
 4.Requires an HR reviewer to approve or reject the staged extraction.
 
-5.Writes approved content as section-aware text into
-   `data/dataset/record/<category>/<original-name>.txt` and refreshes ChromaDB,
-   BGE embeddings, BM25, and reranking. The original uploaded extension is
-   replaced with `.txt`; the filename stem and category are preserved.
+5.Writes approved content as section-aware text into `data/dataset/record/<category>/<original-name>.txt` and refreshes ChromaDB, BGE embeddings, BM25, and reranking. The original uploaded extension is replaced with `.txt`; the filename stem and category are preserved.
 
-6.Persists approval events in `data/upload_audit.jsonl` and
-   `data/manual_uploads.sqlite3`.
+6.Persists approval events in `data/upload_audit.jsonl` and `data/manual_uploads.sqlite3`.
 
-Built-in knowledge belongs under `data/dataset/system/<category>/`. Approved
-manual uploads belong under `data/dataset/record/<category>/`. Existing approved
-records using legacy locations are reconciled to this structure when the
-application starts.
+Built-in knowledge belongs under `data/dataset/system/<category>/`. Approved manual uploads belong under `data/dataset/record/<category>/`. Existing approved records using legacy locations are reconciled to this structure when the application starts.
 
-Aggregate operational questions such as "How many pending dataset uploads are
-there?" use an allowlisted SQL tool. The model cannot submit arbitrary SQL.
+Aggregate operational questions such as "How many pending dataset uploads are there?" use an allowlisted SQL tool. The model cannot submit arbitrary SQL.
 
-Original uploads remain in `data/uploads/` for audit purposes. They are not
-indexed until approved. Treat these local data paths as sensitive and restrict
-access to the machine running the application.
+Original uploads remain in `data/uploads/` for audit purposes. They are not indexed until approved. Treat these local data paths as sensitive and restrict access to the machine running the application.
 
 ```mermaid
 flowchart LR
@@ -249,18 +235,25 @@ flowchart LR
 | Manual OCR upload, approval, and audit | `src/agent/ingestion/` |
 
 \- Conversational edge cases are configured in `data/dataset/system/edge_cases.json`. Each category supports exact `phrases`, regular-expression `patterns`, a default `answer`, and optional per-phrase `answers`.
+
 \- The file is reloaded automatically when it changes, so greetings, farewells, gratitude, motivation, disappointment, noise, and off-topic responses can be updated without changing Python code.
-\- AI policy enforcement is configured separately in `data/dataset/system/policies.json` and executed by `src/agent/gateway/input_guard.py`.
-Provider access for RAG generation and background learning is centralized in `src/agent/gateway/client.py`.
+
+\- AI policy enforcement is configured separately in `data/dataset/system/policies.json` and executed by `src/agent/gateway/input_guard.py`. Provider access for RAG generation and background learning is centralized in `src/agent/gateway/client.py`.
+
 \- Unmatched user input is evaluated asynchronously for possible new policy patterns. Proposals are stored in `data/policy_proposals.jsonl` without the raw question, independently judged, and applied only when confidence is at least `0.95`.
+
 \- When a question has no relevant documentation, the LLM also classifies it in a background thread. Candidate conversational edge cases are deduplicated into `data/edge_case_proposals.jsonl`.
-\- A separate model-as-judge prompt validates the category, phrase fidelity, response safety, and absence of factual or account intent.
-Proposals judged valid with confidence of at least `0.90` are marked `approved: true`; the next query adds them to `data/dataset/system/edge_cases.json`.
-Judge reason and confidence remain in the queue for audit. Rejected proposals retain `approved: false`.
+
+\- A separate model-as-judge prompt validates the category, phrase fidelity, response safety, and absence of factual or account intent.Proposals judged valid with confidence of at least `0.90` are marked `approved: true`; the next query adds them to `data/dataset/system/edge_cases.json`. Judge reason and confidence remain in the queue for audit. Rejected proposals retain `approved: false`.
+
 \- Users can explicitly suggest a conversational edge case with `Learn it: <phrase> => <answer>`. The answer is optional; if omitted, the model proposes one. The phrase is independently judged and applied to `edge_cases.json` immediately only after approval.
+
 \- Low-confidence, non-noise questions are automatically deduplicated into `data/review_queue.jsonl`.
+
 \- A maintainer can record trusted human review decisions with `save_feedback()` in `src/agent/feedback/review.py`.
+
 \- Reviewed edits are stored in `data/feedback.jsonl` and exported into `data/dataset/system/product/reviewed_answers.txt`.
+
 \- The next query detects the change and refreshes the vector index, so approved corrections become retrievable without restarting the application.
 
 ### Execution Instructions (Step-by-step)
@@ -292,9 +285,13 @@ The index automatically rebuilds when files under `data/dataset/` change. Add fa
 ### Latest executable evaluation
 
 \- **Evaluation date:** 2026-12-22
+
 \- **Runner:** `src/agent/evaluation/runner.py`
+
 \- **Model:** `gemini-3.5-flash`
+
 \- **Index:** 47 chunks loaded from the persistent ChromaDB index
+
 \- **Evaluation set:** 2 pricing-policy golden cases
 
 | Metric | Result | Definition |
@@ -324,25 +321,19 @@ The index automatically rebuilds when files under `data/dataset/` change. Add fa
 
 ### Interpretation and limitations
 
-The result confirms the current pricing scenarios retrieve the intended source
-and produce the expected factual phrases. It is a small, local regression
-baseline rather than a statistically representative quality benchmark.
+The result confirms the current pricing scenarios retrieve the intended source and produce the expected factual phrases. It is a small, local regression baseline rather than a statistically representative quality benchmark.
 
-\- Retrieval is reported as a document-level hit rate because every case has one
-  expected document; it is not mean average precision or recall at the chunk level.
-\- Answer correctness is phrase containment, not semantic equivalence, factuality,
-  groundedness, or citation correctness.
-\- The current set contains two cases and should be expanded before using the
-  score as a release-quality gate.
-\- Ragas faithfulness/relevance metrics and a separate independent LLM-judge
-  report are not included in this executable result yet. The teaching notebook
-  can be used for Ragas experiments, but it is not part of the production
-  evaluation command.
+\- Retrieval is reported as a document-level hit rate because every case has one expected document; it is not mean average precision or recall at the chunk level.
 
-Add regression cases to `DEFAULT_GOLDEN_SET` when production questions fail,
-and include edge cases from approved feedback through `feedback_to_golden()`.
-Future evaluation reports should record faithfulness, context precision/recall,
-answer relevance, citation validity, latency, and independent-judge agreement.
+\- Answer correctness is phrase containment, not semantic equivalence, factuality, groundedness, or citation correctness.
+
+\- The current set contains two cases and should be expanded before using the score as a release-quality gate.
+
+\- Ragas faithfulness/relevance metrics and a separate independent LLM-judge report are not included in this executable result yet. The teaching notebook can be used for Ragas experiments, but it is not part of the production evaluation command.
+
+\- Add regression cases to `DEFAULT_GOLDEN_SET` when production questions fail, and include edge cases from approved feedback through `feedback_to_golden()`.
+
+\- Future evaluation reports should record faithfulness, context precision/recall, answer relevance, citation validity, latency, and independent-judge agreement.
 
 ---
 
@@ -350,18 +341,28 @@ answer relevance, citation validity, latency, and independent-judge agreement.
 
 The chatbot opens in your browser at <http://localhost:8501>
 
-\- Type any question in the chat box
-\- Answers are grounded in the support documents
-\- Each answer shows the source document and confidence level
-\- Suggested questions appear on the home screen
+\- Type any question in the chat box.
+
+\- Answers are grounded in the support documents.
+
+\- Each answer shows the source document and confidence level.
+
+\- Each assistant answer includes an inline text-to-speech player (**Play/Pause**, **Stop**, **Rewind/Forward 10s**, and live speed control starting at `0.9x`).
+
+\- Suggested questions appear on the home screen.
+
 \- Chat history is saved locally in plaintext in `data/chat_history.sqlite3`, shared by all users of this app instance, and excluded from Git. Use the sidebar to search or reopen a chat; **New chat** starts a separate conversation.
 
 Try these:
 
 \- How many projects can I have on the free tier?
+
 \- How much does the Pro plan cost?
+
 \- Does the free tier include Jira integration?
+
 \- Can I recover a deleted task?
+
 \- What happens if I forget my password?
 
 *The API docs are also available at* <http://localhost:8000/docs>

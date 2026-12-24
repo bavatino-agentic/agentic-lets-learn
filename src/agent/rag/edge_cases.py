@@ -39,8 +39,59 @@ def short_circuit_question(question: str) -> dict | None:
     if len(alphanumeric) < 3 or len(words) > 2 and len(set(words)) == 1:
         return _instant_response(config["noise"]["answer"])
 
+    language_answer = _match_language_ability(config, normalized)
+    if language_answer:
+        return _instant_response(language_answer)
+
     if _matches_category(config["off_topic"], normalized):
         return _instant_response(_answer_for(config["off_topic"], normalized))
+    return None
+
+
+def _match_language_ability(config: dict, text: str) -> str | None:
+    section = config.get("language_ability")
+    if not isinstance(section, dict):
+        return None
+    ignored_targets = {
+        str(item).strip().casefold() for item in section.get("ignored_targets", [])
+    }
+    ignored_prefixes = tuple(
+        str(item).casefold() for item in section.get("ignored_prefixes", [])
+    )
+    supported = {
+        str(k).strip().casefold(): str(v).strip()
+        for k, v in section.get("supported_languages", {}).items()
+    }
+    count = section.get("supported_count", len(set(supported.values())))
+    for pattern in section.get("patterns", []):
+        match = re.match(pattern, text)
+        if not match:
+            continue
+        candidate = re.sub(r"\s+", " ", match.group(1)).strip()
+        while True:
+            trimmed = re.sub(
+                r"\s+(?:language|please|fluently|well|too|also|for me)$",
+                "",
+                candidate,
+            ).strip()
+            if trimmed == candidate:
+                break
+            candidate = trimmed
+        if (
+            not candidate
+            or candidate in ignored_targets
+            or candidate.startswith(ignored_prefixes)
+            or len(candidate.split()) > 4
+        ):
+            return None
+        display = supported.get(candidate)
+        if display:
+            return section["supported_answer"].format(
+                language=display, count=count
+            )
+        return section["unsupported_answer"].format(
+            language=candidate.title(), count=count
+        )
     return None
 
 

@@ -34,6 +34,12 @@ class TTSAPITests(unittest.TestCase):
     def setUp(self):
         from src.api.conn import app
 
+        self.cache_temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.cache_temp.cleanup)
+        self.cache_dir = Path(self.cache_temp.name)
+        patcher = patch("src.api.tts_service.CACHE_DIR", self.cache_dir)
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self.client = TestClient(app)
 
     def test_synthesizes_cleaned_text_with_selected_voice_and_speed(self):
@@ -104,6 +110,73 @@ class TTSAPITests(unittest.TestCase):
         with patch("src.api.conn.get_tts_provider", return_value=provider):
             response = self.client.post("/tts", json={"text": "Hello"})
         self.assertEqual(response.status_code, 502)
+
+    def test_caches_completed_audio_and_serves_repeat_from_disk(self):
+        async def audio(*args):
+            yield b"first-"
+            yield b"second"
+
+        provider = Mock()
+        provider.media_type.return_value = "audio/mpeg"
+        provider.stream.side_effect = audio
+        with patch("src.api.conn.get_tts_provider", return_value=provider):
+            first = self.client.post("/tts", json={"text": "Cache this line"})
+            second = self.client.post("/tts", json={"text": "Cache this line"})
+
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(first.headers.get("x-tts-cache"), "MISS")
+        self.assertEqual(first.content, b"first-second")
+        self.assertEqual(second.status_code, 200)
+        self.assertEqual(second.headers.get("x-tts-cache"), "HIT")
+        self.assertEqual(second.content, b"first-second")
+        self.assertEqual(provider.stream.call_count, 1)
+        cached_files = list(self.cache_dir.glob("*.mp3"))
+        self.assertEqual(len(cached_files), 1)
+        self.assertEqual(cached_files[0].read_bytes(), b"first-second")
+
+    def test_does_not_cache_mid_stream_failure(self):
+        async def broken_audio(*args):
+            yield b"partial"
+            raise NoAudioReceived("mid-stream failure")
+
+        provider = Mock()
+        provider.media_type.return_value = "audio/mpeg"
+        provider.stream.side_effect = broken_audio
+        with patch("src.api.conn.get_tts_provider", return_value=provider):
+            with self.assertRaises(NoAudioReceived):
+                self.client.post("/tts", json={"text": "Broken stream"})
+
+        self.assertEqual(list(self.cache_dir.glob("*.mp3")), [])
+        self.assertEqual(list(self.cache_dir.glob("*.tmp")), [])
+
+    def test_prunes_least_recently_used_entries_when_over_limit(self):
+        import time
+        from src.api.tts_service import save_cache_bytes, touch_cache_entry
+
+        p1 = self.cache_dir / "one.mp3"
+        p2 = self.cache_dir / "two.mp3"
+        p3 = self.cache_dir / "three.mp3"
+        self.assertTrue(save_cache_bytes(p1, b"1" * 10, max_bytes=100, max_files=2))
+        time.sleep(0.02)
+        self.assertTrue(save_cache_bytes(p2, b"2" * 10, max_bytes=100, max_files=2))
+        time.sleep(0.02)
+        touch_cache_entry(p1)
+        time.sleep(0.02)
+        self.assertTrue(save_cache_bytes(p3, b"3" * 10, max_bytes=100, max_files=2))
+        self.assertTrue(p1.exists())
+        self.assertFalse(p2.exists())
+        self.assertTrue(p3.exists())
+
+        p4 = self.cache_dir / "four.mp3"
+        time.sleep(0.02)
+        self.assertTrue(save_cache_bytes(p4, b"4" * 15, max_bytes=20, max_files=10))
+        self.assertFalse(p1.exists())
+        self.assertFalse(p3.exists())
+        self.assertTrue(p4.exists())
+
+        p_huge = self.cache_dir / "huge.mp3"
+        self.assertFalse(save_cache_bytes(p_huge, b"x" * 25, max_bytes=20, max_files=10))
+        self.assertFalse(p_huge.exists())
 
 
 class ChatTTSHelperTests(unittest.TestCase):
@@ -248,6 +321,49 @@ class ChatTTSHelperTests(unittest.TestCase):
         self.assertNotIn("tts-play-btn", no_tts_html)
 
         self.assertEqual(build_answer_footer_html([], ""), "")
+
+
+class LanguageAbilityEdgeCaseTests(unittest.TestCase):
+    def test_supported_languages_return_fast_path_yes(self):
+        from src.agent.rag.edge_cases import short_circuit_question
+
+        for prompt, expected in (
+            ("Can you speak Vietnamese?", "Yes, I can speak Vietnamese!"),
+            ("Can you speak French?", "Yes, I can speak French!"),
+            ("Do you speak Japanese?", "Yes, I can speak Japanese!"),
+            ("Can you speak Mandarin?", "Yes, I can speak Chinese!"),
+        ):
+            with self.subTest(prompt=prompt):
+                result = short_circuit_question(prompt)
+                self.assertIsNotNone(result)
+                self.assertTrue(result["fast_path"])
+                self.assertIn(expected, result["answer"])
+
+    def test_unsupported_languages_explain_not_learned_yet(self):
+        from src.agent.rag.edge_cases import short_circuit_question
+
+        for prompt, language in (
+            ("Can you speak Klingon?", "Klingon"),
+            ("Can you speak Latin?", "Latin"),
+            ("Could you speak Esperanto please?", "Esperanto"),
+        ):
+            with self.subTest(prompt=prompt):
+                result = short_circuit_question(prompt)
+                self.assertIsNotNone(result)
+                self.assertTrue(result["fast_path"])
+                self.assertIn(f"can't speak {language}", result["answer"])
+                self.assertIn("learn it and update later", result["answer"])
+
+    def test_non_language_speak_questions_are_not_intercepted(self):
+        from src.agent.rag.edge_cases import short_circuit_question
+
+        for prompt in (
+            "Can you speak faster?",
+            "Can you speak about NorthStar?",
+            "Can you speak to me?",
+        ):
+            with self.subTest(prompt=prompt):
+                self.assertIsNone(short_circuit_question(prompt))
 
 
 if __name__ == "__main__":
