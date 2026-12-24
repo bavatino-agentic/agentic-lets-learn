@@ -964,14 +964,22 @@ body:has(.st-key-knowledge_upload_drawer) [data-testid="stBottom"] {
     padding: 8px 18px 14px;
 }
 
+[data-testid="stSidebarHeader"] {
+    height: calc(var(--header-height) - 16px);
+    min-height: calc(var(--header-height) - 16px);
+    margin-bottom: 0 !important;
+    padding: 4px 0 0 !important;
+    align-items: center;
+}
+
 [data-testid="stSidebarUserContent"] {
-    padding-top: 0;
+    padding-top: 0 !important;
 }
 
 .brand-logo-wrap {
     width: 100%;
-    margin: -6px 0 18px;
-    padding: 0 2px 18px;
+    margin: -2px 0 18px;
+    padding: 0 2px 16px;
     border-bottom: 1px solid var(--line);
 }
 
