@@ -95,3 +95,17 @@ def load_messages(chat_id):
             message["meta"] = json.loads(metadata)
         messages.append(message)
     return messages
+
+
+def compact() -> tuple[int, int]:
+    """VACUUM the chat history SQLite database and return (bytes_before, bytes_after)."""
+    if not DATABASE_PATH.exists():
+        return 0, 0
+    before = DATABASE_PATH.stat().st_size
+    connection = sqlite3.connect(DATABASE_PATH, isolation_level=None, timeout=10)
+    try:
+        connection.execute("VACUUM")
+    finally:
+        connection.close()
+    after = DATABASE_PATH.stat().st_size
+    return before, after

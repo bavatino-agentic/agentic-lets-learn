@@ -39,16 +39,17 @@ def short_circuit_question(question: str) -> dict | None:
     if len(alphanumeric) < 3 or len(words) > 2 and len(set(words)) == 1:
         return _instant_response(config["noise"]["answer"])
 
-    language_answer = _match_language_ability(config, normalized)
-    if language_answer:
-        return _instant_response(language_answer)
+    language_match = _match_language_ability(config, normalized)
+    if language_match:
+        answer, sources = language_match
+        return _instant_response(answer, sources=sources)
 
     if _matches_category(config["off_topic"], normalized):
         return _instant_response(_answer_for(config["off_topic"], normalized))
     return None
 
 
-def _match_language_ability(config: dict, text: str) -> str | None:
+def _match_language_ability(config: dict, text: str) -> tuple[str, list[str]] | None:
     section = config.get("language_ability")
     if not isinstance(section, dict):
         return None
@@ -63,6 +64,7 @@ def _match_language_ability(config: dict, text: str) -> str | None:
         for k, v in section.get("supported_languages", {}).items()
     }
     count = section.get("supported_count", len(set(supported.values())))
+    source = str(section.get("source") or "").strip()
     for pattern in section.get("patterns", []):
         match = re.match(pattern, text)
         if not match:
@@ -86,12 +88,16 @@ def _match_language_ability(config: dict, text: str) -> str | None:
             return None
         display = supported.get(candidate)
         if display:
-            return section["supported_answer"].format(
+            answer = section["supported_answer"].format(
                 language=display, count=count
             )
-        return section["unsupported_answer"].format(
-            language=candidate.title(), count=count
-        )
+        else:
+            answer = section["unsupported_answer"].format(
+                language=candidate.title(), count=count
+            )
+        if source:
+            return f"{answer}\n\nSource: {source}", [source]
+        return answer, []
     return None
 
 
@@ -109,10 +115,10 @@ def _matches_patterns(text: str, patterns: list[str]) -> bool:
     return any(re.search(pattern, text) for pattern in patterns)
 
 
-def _instant_response(answer: str) -> dict:
+def _instant_response(answer: str, sources: list[str] | None = None) -> dict:
     return {
         "answer": answer,
-        "sources": [],
+        "sources": list(sources) if sources else [],
         "ok": True,
         "confidence": 1.0,
         "fast_path": True,

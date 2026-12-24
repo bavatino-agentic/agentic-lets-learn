@@ -5,7 +5,9 @@ import json
 import mimetypes
 import os
 import re
+import shutil
 import sqlite3
+import subprocess
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -468,6 +470,7 @@ class ManualUploadStore:
         if not reviewer:
             raise ValueError("reviewer is required")
 
+        cleanup_targets: list[tuple[str, str | None]] = []
         with self._connect() as connection:
             row = connection.execute(
                 "SELECT * FROM dataset_imports WHERE id = ?", (import_id,)
@@ -491,7 +494,8 @@ class ManualUploadStore:
                 )
 
                 previous = connection.execute(
-                    "SELECT output_path FROM approved_dataset_records WHERE record_key = ?",
+                    "SELECT output_path, import_id, original_path "
+                    "FROM approved_dataset_records WHERE record_key = ?",
                     (row["record_key"],),
                 ).fetchone()
                 output_path = self._dataset_output_path(document, row["filename"])
@@ -519,6 +523,14 @@ class ManualUploadStore:
                     old_path = previous_path
                     if old_path.exists():
                         old_path.unlink()
+                if (
+                    previous
+                    and previous["import_id"]
+                    and previous["import_id"] != row["id"]
+                ):
+                    cleanup_targets.append(
+                        (previous["import_id"], previous["original_path"])
+                    )
                 connection.execute(
                     """
                     INSERT INTO approved_dataset_records (
@@ -548,6 +560,8 @@ class ManualUploadStore:
                         reviewer,
                     ),
                 )
+            else:
+                cleanup_targets.append((row["id"], row["original_path"]))
 
             status = "approved" if decision == "approve" else "rejected"
             connection.execute(
@@ -569,7 +583,115 @@ class ManualUploadStore:
                     "output_path": str(output_path) if output_path else None,
                 },
             )
+
+        if cleanup_targets:
+            with self._connect() as connection:
+                for target_id, target_path in cleanup_targets:
+                    still_active = connection.execute(
+                        """
+                        SELECT 1 FROM approved_dataset_records WHERE import_id = ?
+                        UNION
+                        SELECT 1 FROM dataset_imports
+                        WHERE id = ? AND status = 'pending'
+                        """,
+                        (target_id, target_id),
+                    ).fetchone()
+                    if not still_active:
+                        self._remove_upload_artifact(target_id, target_path)
         return self.get_import(import_id)
+
+    def compact_storage(self) -> dict:
+        """Remove unreferenced upload artifacts and VACUUM the uploads database."""
+        with self._connect() as connection:
+            active_ids = {
+                row[0]
+                for row in connection.execute(
+                    """
+                    SELECT import_id FROM approved_dataset_records
+                    WHERE import_id IS NOT NULL
+                    UNION
+                    SELECT id FROM dataset_imports
+                    WHERE status = 'pending'
+                    """
+                ).fetchall()
+            }
+
+        removed_files = 0
+        reclaimed_bytes = 0
+        root = self.upload_dir.resolve()
+        db_resolved = self.database_path.resolve()
+        if root.is_dir():
+            for entry in list(root.iterdir()):
+                resolved = entry.resolve()
+                if root not in resolved.parents or resolved == db_resolved:
+                    continue
+                if entry.is_dir():
+                    if entry.name in active_ids:
+                        continue
+                    for child in entry.rglob("*"):
+                        if child.is_file():
+                            removed_files += 1
+                            reclaimed_bytes += child.stat().st_size
+                    shutil.rmtree(entry, ignore_errors=True)
+                elif entry.is_file():
+                    removed_files += 1
+                    reclaimed_bytes += entry.stat().st_size
+                    entry.unlink()
+
+        db_before = (
+            self.database_path.stat().st_size if self.database_path.exists() else 0
+        )
+        vacuum_conn = sqlite3.connect(
+            self.database_path, isolation_level=None, timeout=10
+        )
+        try:
+            vacuum_conn.execute("VACUUM")
+        finally:
+            vacuum_conn.close()
+        db_after = (
+            self.database_path.stat().st_size if self.database_path.exists() else 0
+        )
+        return {
+            "removed_files": removed_files,
+            "reclaimed_upload_bytes": reclaimed_bytes,
+            "db_bytes_before": db_before,
+            "db_bytes_after": db_after,
+        }
+
+    def _remove_upload_artifact(
+        self, import_id: str, stored_path: str | None = None
+    ) -> tuple[int, int]:
+        """Safely delete an upload file/directory strictly inside upload_dir."""
+        root = self.upload_dir.resolve()
+        removed_files = 0
+        reclaimed_bytes = 0
+        if stored_path:
+            try:
+                resolved_file = Path(stored_path).resolve()
+            except OSError:
+                resolved_file = None
+            if (
+                resolved_file is not None
+                and root in resolved_file.parents
+                and resolved_file.is_file()
+            ):
+                reclaimed_bytes += resolved_file.stat().st_size
+                removed_files += 1
+                try:
+                    resolved_file.unlink()
+                except OSError:
+                    pass
+        try:
+            import_dir = (self.upload_dir / import_id).resolve()
+        except OSError:
+            return removed_files, reclaimed_bytes
+        if root in import_dir.parents and import_dir.is_dir():
+            for child in import_dir.rglob("*"):
+                if child.is_file():
+                    reclaimed_bytes += child.stat().st_size
+                    removed_files += 1
+            shutil.rmtree(import_dir, ignore_errors=True)
+        return removed_files, reclaimed_bytes
 
     def list_audit_events(self, limit: int = 100) -> list[dict]:
         with self._connect() as connection:
@@ -853,3 +975,51 @@ def _safe_slug(value: str) -> str:
 
 def _utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+def optimize_local_storage() -> dict:
+    """Compact upload/chat storage and enable NTFS compression on record/ on Windows."""
+    from src.api import chat_history
+
+    upload_result = ManualUploadStore().compact_storage()
+    chat_before, chat_after = chat_history.compact()
+    ntfs_compressed = False
+    record_dir = DATASET_DIR / "record"
+    if os.name == "nt" and record_dir.exists():
+        try:
+            proc = subprocess.run(
+                ["compact", "/c", f"/s:{record_dir}"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            ntfs_compressed = proc.returncode == 0
+        except OSError:
+            ntfs_compressed = False
+    return {
+        "uploads": upload_result,
+        "chat_db_bytes_before": chat_before,
+        "chat_db_bytes_after": chat_after,
+        "ntfs_compressed_record_dir": ntfs_compressed,
+    }
+
+
+if __name__ == "__main__":
+    summary = optimize_local_storage()
+    up = summary["uploads"]
+    print(
+        f"Uploads cleanup: removed {up['removed_files']} file(s), "
+        f"reclaimed {up['reclaimed_upload_bytes'] / 1024:.1f} KB"
+    )
+    print(
+        f"manual_uploads.sqlite3: {up['db_bytes_before'] / 1024:.1f} KB -> "
+        f"{up['db_bytes_after'] / 1024:.1f} KB"
+    )
+    print(
+        f"chat_history.sqlite3: {summary['chat_db_bytes_before'] / 1024:.1f} KB -> "
+        f"{summary['chat_db_bytes_after'] / 1024:.1f} KB"
+    )
+    print(
+        f"NTFS compression on data/dataset/record: "
+        f"{'enabled' if summary['ntfs_compressed_record_dir'] else 'skipped'}"
+    )
