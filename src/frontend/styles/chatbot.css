@@ -493,7 +493,6 @@ body:has(.st-key-knowledge_upload_drawer) .st-key-open_upload_popup {
     overflow-x: hidden;
     overflow-y: auto !important;
     border: 0 !important;
-    border-left: 1px solid var(--line) !important;
     border-radius: 0 !important;
     background: var(--surface) !important;
     box-shadow: none !important;
@@ -1887,7 +1886,6 @@ body[data-theme="dark"] .st-key-open_upload_popup button:hover {
 }
 
 body[data-theme="dark"] .st-key-knowledge_upload_drawer {
-    border-left-color: var(--line) !important;
     box-shadow: none !important;
     color: var(--text);
 }
