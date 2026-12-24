@@ -69,6 +69,20 @@ def _initial_theme() -> str:
         return "light"
 
 
+def _initial_sidebar_state() -> str:
+    """Default to a collapsed sidebar on mobile user agents."""
+    try:
+        user_agent = (st.context.headers.get("user-agent") or "").lower()
+        if any(
+            token in user_agent
+            for token in ("mobile", "android", "iphone", "ipad", "ipod")
+        ):
+            return "collapsed"
+    except Exception:
+        pass
+    return "expanded"
+
+
 @st.cache_data
 def _splash_scene_data_uri(dark: bool) -> str:
     """Build a theme-aware SVG workspace scene with animated circuit line colors."""
@@ -349,7 +363,7 @@ def configure_page() -> None:
         page_title="Bavatino - Let's Learn",
         page_icon=FRONTEND_DIR / "assets" / "favicon_io" / "favicon-32x32.png",
         layout="wide",
-        initial_sidebar_state="auto",
+        initial_sidebar_state=_initial_sidebar_state(),
     )
     initial_theme = _initial_theme()
     st.markdown(
@@ -491,9 +505,31 @@ def render_browser_bridge() -> None:
                 const main = doc.querySelector('.stMain');
                 if (main) main.scrollTop = 0;
             }
+            function syncDefaultSidebarState() {
+                const mode = parentWin.innerWidth <= 768 ? 'mobile' : 'desktop';
+                if (parentWin.__bavatinoSidebarBreakpoint === mode) return;
+                const sidebar = doc.querySelector('[data-testid="stSidebar"]');
+                if (!sidebar) return;
+                parentWin.__bavatinoSidebarBreakpoint = mode;
+                const expanded = sidebar.getAttribute('aria-expanded') === 'true';
+                if (mode === 'mobile' && expanded) {
+                    const collapseBtn = doc.querySelector(
+                        '[data-testid="stSidebarCollapseButton"] button'
+                    );
+                    if (collapseBtn) collapseBtn.click();
+                } else if (mode === 'desktop' && !expanded) {
+                    const expandBtn = doc.querySelector(
+                        '[data-testid="stExpandSidebarButton"] button, '
+                        + '[data-testid="stSidebarCollapsedControl"] button, '
+                        + '[data-testid="stExpandSidebarButton"]'
+                    );
+                    if (expandBtn) expandBtn.click();
+                }
+            }
             function alignComposerControls() {
                 syncThemeControl();
                 replaceUnloadedMaterialIcons();
+                syncDefaultSidebarState();
                 const submitBtn = doc.querySelector(
                     '[data-testid="stChatInputSubmitButton"]'
                 );
