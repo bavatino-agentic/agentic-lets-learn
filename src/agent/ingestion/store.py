@@ -1008,7 +1008,7 @@ def render_qa_section(qa_pairs: list[dict]) -> list[str]:
         index += 1
         lines.extend(["", f"Question {index}: {question_text}"])
         if answer_lines:
-            lines.extend(["", "Answer:", *answer_lines])
+            lines.extend(answer_lines)
     return lines if index else []
 
 
@@ -1051,7 +1051,7 @@ def reformat_record_qa_section(text: str) -> str:
             )
             continue
         modern_match = re.match(
-            r"^Question\s+\d+\s*[:.)-]\s*(.*?)(?:\n+Answer:\s*\n?(.*))?$",
+            r"^Question\s+\d+\s*[:.)-]\s*(.*?)\n+Answer:\s*\n?(.*)$",
             stripped,
             re.DOTALL | re.IGNORECASE,
         )
@@ -1060,6 +1060,19 @@ def reformat_record_qa_section(text: str) -> str:
                 {
                     "question": modern_match.group(1),
                     "answer": modern_match.group(2) or "",
+                }
+            )
+            continue
+        inline_match = re.match(
+            r"^Question\s+\d+\s*[:.)-]\s*([^\n]*)(?:\n+(.*))?$",
+            stripped,
+            re.DOTALL | re.IGNORECASE,
+        )
+        if inline_match:
+            pairs.append(
+                {
+                    "question": inline_match.group(1),
+                    "answer": inline_match.group(2) or "",
                 }
             )
 

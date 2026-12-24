@@ -119,8 +119,7 @@ class ManualUploadOCRTests(unittest.TestCase):
             "## GREAT-HORNED OWLS\n"
             "Have you ever heard a hoot as the sun goes down?\n\n"
             "## Questions and answers\n\n"
-            "Question 1: In this passage, the word swoop means . . .\n\n"
-            "Answer:\n"
+            "Question 1: In this passage, the word swoop means . . .\n"
             "a. run.\n"
             "b. fly.\n"
             "c. skip.\n"
@@ -189,7 +188,7 @@ class ManualUploadOCRTests(unittest.TestCase):
         self.assertEqual(document.qa_pairs[0].answer, "")
 
         rendered = render_dataset_document(document.model_dump(mode="json"))
-        self.assertIn("Question 1: Write your thoughts.", rendered)
+        self.assertTrue(rendered.endswith("Question 1: Write your thoughts.\n"))
         self.assertNotIn("Answer:", rendered)
 
     def test_extraction_retries_with_json_object_fallback_after_invalid_first_attempt(self):
@@ -318,43 +317,60 @@ class ManualUploadOCRTests(unittest.TestCase):
             "## Sample Record\n"
             "Body line.\n\n"
             "## Questions and answers\n\n"
-            "Question 1: Inline choices question?\n\n"
-            "Answer:\n"
+            "Question 1: Inline choices question?\n"
             "a. one.\n"
             "b. two.\n"
             "c. three.\n"
             "d. four.\n\n"
-            "Question 2: Non-numbered question?\n\n"
-            "Answer:\n"
+            "Question 2: Non-numbered question?\n"
             "a. alpha\n"
             "b. beta\n"
             "c. gamma\n"
             "d. delta\n\n"
-            "Question 3: Embedded choices with empty A?\n\n"
-            "Answer:\n"
+            "Question 3: Embedded choices with empty A?\n"
             "a. red\n"
             "b. blue\n"
             "c. green\n"
             "d. yellow\n\n"
-            "Question 4: Embedded choices with single A?\n\n"
-            "Answer:\n"
+            "Question 4: Embedded choices with single A?\n"
             "a. dog\n"
             "b. cat\n"
             "c. bird\n"
             "d. fish\n\n"
-            "Question 5: Escaped newlines?\n\n"
-            "Answer:\n"
+            "Question 5: Escaped newlines?\n"
             "a. first.\n"
             "b. second.\n"
             "c. third.\n"
             "d. fourth.\n\n"
-            "Question 6: Plain text question?\n\n"
-            "Answer:\n"
+            "Question 6: Plain text question?\n"
             "Twenty days.\n"
         )
         reformatted = reformat_record_qa_section(sample)
         self.assertEqual(reformatted, expected)
         self.assertEqual(reformat_record_qa_section(reformatted), reformatted)
+
+        with_answer_header = (
+            "# Sample Record\n\n"
+            "## Questions and answers\n\n"
+            "Question 1: Sample question?\n\n"
+            "Answer:\n"
+            "a. one.\n"
+            "b. two.\n"
+            "c. three.\n"
+            "d. four.\n"
+        )
+        stripped = reformat_record_qa_section(with_answer_header)
+        self.assertEqual(
+            stripped,
+            "# Sample Record\n\n"
+            "## Questions and answers\n\n"
+            "Question 1: Sample question?\n"
+            "a. one.\n"
+            "b. two.\n"
+            "c. three.\n"
+            "d. four.\n",
+        )
+        self.assertEqual(reformat_record_qa_section(stripped), stripped)
 
 
 class ManualUploadStoreTests(unittest.TestCase):

@@ -375,9 +375,8 @@ def _render_extracted_record_details(selected: dict) -> None:
             question_text, answer_lines = format_qa_pair(
                 pair.get("question", ""), pair.get("answer", "")
             )
-            st.markdown(f"**Question {index}:** {question_text}")
-            if answer_lines:
-                st.markdown("**Answer:**  \n" + "  \n".join(answer_lines))
+            suffix = "  \n" + "  \n".join(answer_lines) if answer_lines else ""
+            st.markdown(f"**Question {index}:** {question_text}{suffix}")
 
 
 def _render_review_queue(review_slot) -> None:
