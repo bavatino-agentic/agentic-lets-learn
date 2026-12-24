@@ -69,6 +69,20 @@ def _initial_theme() -> str:
         return "light"
 
 
+def _initial_sidebar_state() -> str:
+    """Default to a collapsed sidebar on mobile user agents."""
+    try:
+        user_agent = (st.context.headers.get("user-agent") or "").lower()
+        if any(
+            token in user_agent
+            for token in ("mobile", "android", "iphone", "ipad", "ipod")
+        ):
+            return "collapsed"
+    except Exception:
+        pass
+    return "expanded"
+
+
 @st.cache_data
 def _splash_scene_data_uri(dark: bool) -> str:
     """Build a theme-aware SVG workspace scene with animated circuit line colors."""
@@ -349,7 +363,7 @@ def configure_page() -> None:
         page_title="Bavatino - Let's Learn",
         page_icon=FRONTEND_DIR / "assets" / "favicon_io" / "favicon-32x32.png",
         layout="wide",
-        initial_sidebar_state="auto",
+        initial_sidebar_state=_initial_sidebar_state(),
     )
     initial_theme = _initial_theme()
     st.markdown(
@@ -397,6 +411,7 @@ def render_browser_bridge() -> None:
             const parentWin = window.parent;
             const doc = parentWin.document;
             const activeChatId = __ACTIVE_CHAT_ID__;
+            const ttsApiUrl = __API_URL__;
             if (activeChatId) {
                 parentWin.localStorage.setItem('bavatino-active-chat', activeChatId);
                 const url = new URL(parentWin.location.href);
@@ -486,14 +501,410 @@ def render_browser_bridge() -> None:
                 'click', parentWin.__bavatinoThemeToggleHandler, true
             );
             doc.body.dataset.bavatinoThemeToggleBound = 'true';
+            const TTS_SPEED_STEPS = [0.75, 1, 1.25, 1.5, 1.75, 2];
+            const TTS_SEEK_SECONDS = 10;
+            function readSavedTtsSpeed() {
+                const raw = Number(parentWin.localStorage.getItem('bavatino-tts-speed'));
+                return TTS_SPEED_STEPS.includes(raw) ? raw : 1;
+            }
+            const ttsState = parentWin.__bavatinoTtsState || (
+                parentWin.__bavatinoTtsState = {
+                    audio: null,
+                    controller: null,
+                    activeText: null,
+                    activeChatId: null,
+                    isPaused: false,
+                    speed: readSavedTtsSpeed(),
+                    errorTimers: new WeakMap(),
+                    cache: new Map(),
+                }
+            );
+            if (!TTS_SPEED_STEPS.includes(ttsState.speed)) {
+                ttsState.speed = readSavedTtsSpeed();
+            }
+            if (typeof ttsState.isPaused !== 'boolean') {
+                ttsState.isPaused = false;
+            }
+            const TTS_LABELS = {
+                idle: 'Listen to answer',
+                loading: 'Loading audio\u2026 Click to cancel',
+                playing: 'Pause reading',
+                paused: 'Resume reading',
+                error: 'Retry reading answer',
+            };
+            function formatTtsSpeed(speed) {
+                return `${speed}x`;
+            }
+            function applyPlaybackRate(audio, speed) {
+                if (!audio) return;
+                audio.playbackRate = speed;
+                if ('preservesPitch' in audio) audio.preservesPitch = true;
+                if ('mozPreservesPitch' in audio) audio.mozPreservesPitch = true;
+                if ('webkitPreservesPitch' in audio) audio.webkitPreservesPitch = true;
+            }
+            function syncSpeedButtons() {
+                const speedLabel = formatTtsSpeed(ttsState.speed);
+                const ariaLabel = `Voice speed ${speedLabel}`;
+                doc.querySelectorAll('.tts-speed-btn').forEach(button => {
+                    if (button.textContent !== speedLabel) {
+                        button.textContent = speedLabel;
+                    }
+                    if (button.getAttribute('aria-label') !== ariaLabel) {
+                        button.setAttribute('aria-label', ariaLabel);
+                    }
+                });
+            }
+            function setTtsPlayerState(player, nextState, message = '') {
+                if (!player) return;
+                const prevTimer = ttsState.errorTimers.get(player);
+                if (prevTimer) {
+                    parentWin.clearTimeout(prevTimer);
+                    ttsState.errorTimers.delete(player);
+                }
+                player.dataset.ttsState = nextState;
+                const statusEl = player.querySelector('.tts-status-label');
+                if (statusEl && statusEl.textContent !== message) {
+                    statusEl.textContent = message;
+                }
+                const button = player.querySelector('.tts-play-btn');
+                if (button) {
+                    const label = TTS_LABELS[nextState] || TTS_LABELS.idle;
+                    if (button.getAttribute('aria-label') !== label) {
+                        button.setAttribute('aria-label', label);
+                    }
+                    if (button.getAttribute('title') !== label) {
+                        button.setAttribute('title', label);
+                    }
+                }
+            }
+            function stopTts() {
+                if (ttsState.controller) {
+                    const ctrl = ttsState.controller;
+                    ttsState.controller = null;
+                    ctrl.abort();
+                }
+                if (ttsState.audio) {
+                    const audio = ttsState.audio;
+                    ttsState.audio = null;
+                    audio.onended = null;
+                    audio.onerror = null;
+                    audio.pause();
+                    audio.src = '';
+                }
+                ttsState.isPaused = false;
+                ttsState.activeText = null;
+                doc.querySelectorAll(
+                    '.tts-player[data-tts-state="playing"], '
+                    + '.tts-player[data-tts-state="paused"], '
+                    + '.tts-player[data-tts-state="loading"]'
+                ).forEach(player => setTtsPlayerState(player, 'idle', ''));
+            }
+            function showTtsError(player, message) {
+                if (!player) return;
+                setTtsPlayerState(player, 'error', message || 'Audio unavailable');
+                const timer = parentWin.setTimeout(() => {
+                    ttsState.errorTimers.delete(player);
+                    if (player.dataset.ttsState === 'error') {
+                        setTtsPlayerState(player, 'idle', '');
+                    }
+                }, 3500);
+                ttsState.errorTimers.set(player, timer);
+            }
+            function seekTts(deltaSeconds) {
+                if (!ttsState.audio) return;
+                const current = Number.isFinite(ttsState.audio.currentTime)
+                    ? ttsState.audio.currentTime : 0;
+                let next = Math.max(0, current + deltaSeconds);
+                if (
+                    Number.isFinite(ttsState.audio.duration)
+                    && ttsState.audio.duration > 0
+                ) {
+                    next = Math.min(ttsState.audio.duration, next);
+                }
+                ttsState.audio.currentTime = next;
+            }
+            function ensureTtsControls() {
+                doc.querySelectorAll('.tts-player').forEach(player => {
+                    const playBtn = player.querySelector('.tts-play-btn');
+                    if (!playBtn) return;
+                    let controls = player.querySelector('.tts-controls');
+                    if (!controls) {
+                        controls = doc.createElement('div');
+                        controls.className = 'tts-controls';
+                        player.appendChild(controls);
+                    }
+                    let speedBtn = controls.querySelector('.tts-speed-btn')
+                        || player.querySelector('.tts-speed-btn');
+                    if (!speedBtn) {
+                        speedBtn = doc.createElement('button');
+                        speedBtn.type = 'button';
+                        speedBtn.className = 'tts-speed-btn';
+                        speedBtn.title = 'Change voice speed';
+                        const label = formatTtsSpeed(ttsState.speed);
+                        speedBtn.textContent = label;
+                        speedBtn.setAttribute('aria-label', `Voice speed ${label}`);
+                    }
+                    let rewindBtn = controls.querySelector('.tts-rewind-btn')
+                        || player.querySelector('.tts-rewind-btn');
+                    if (!rewindBtn) {
+                        rewindBtn = doc.createElement('button');
+                        rewindBtn.type = 'button';
+                        rewindBtn.className = 'tts-rewind-btn';
+                        rewindBtn.title = 'Rewind 10 seconds';
+                        rewindBtn.setAttribute('aria-label', 'Rewind 10 seconds');
+                        const icon = doc.createElement('span');
+                        icon.className = 'tts-rewind-icon';
+                        icon.setAttribute('aria-hidden', 'true');
+                        rewindBtn.appendChild(icon);
+                    }
+                    let forwardBtn = controls.querySelector('.tts-forward-btn')
+                        || player.querySelector('.tts-forward-btn');
+                    if (!forwardBtn) {
+                        forwardBtn = doc.createElement('button');
+                        forwardBtn.type = 'button';
+                        forwardBtn.className = 'tts-forward-btn';
+                        forwardBtn.title = 'Forward 10 seconds';
+                        forwardBtn.setAttribute('aria-label', 'Forward 10 seconds');
+                        const icon = doc.createElement('span');
+                        icon.className = 'tts-forward-icon';
+                        icon.setAttribute('aria-hidden', 'true');
+                        forwardBtn.appendChild(icon);
+                    }
+                    let stopBtn = controls.querySelector('.tts-stop-btn')
+                        || player.querySelector('.tts-stop-btn');
+                    if (!stopBtn) {
+                        stopBtn = doc.createElement('button');
+                        stopBtn.type = 'button';
+                        stopBtn.className = 'tts-stop-btn';
+                        stopBtn.title = 'Stop';
+                        stopBtn.setAttribute('aria-label', 'Stop reading');
+                        const icon = doc.createElement('span');
+                        icon.className = 'tts-stop-icon';
+                        icon.setAttribute('aria-hidden', 'true');
+                        stopBtn.appendChild(icon);
+                    }
+                    if (
+                        controls.children.length !== 5
+                        || controls.children[0] !== speedBtn
+                        || controls.children[1] !== rewindBtn
+                        || controls.children[2] !== forwardBtn
+                        || controls.children[3] !== stopBtn
+                        || controls.children[4] !== playBtn
+                    ) {
+                        controls.appendChild(speedBtn);
+                        controls.appendChild(rewindBtn);
+                        controls.appendChild(forwardBtn);
+                        controls.appendChild(stopBtn);
+                        controls.appendChild(playBtn);
+                    }
+                });
+            }
+            function syncTtsButtons() {
+                ensureTtsControls();
+                syncSpeedButtons();
+                if (!ttsState.activeText) return;
+                const desiredState = ttsState.controller
+                    ? 'loading'
+                    : (ttsState.audio ? (ttsState.isPaused ? 'paused' : 'playing') : null);
+                if (!desiredState) return;
+                doc.querySelectorAll('.tts-play-btn').forEach(button => {
+                    if ((button.dataset.ttsText || '').trim() !== ttsState.activeText) {
+                        return;
+                    }
+                    const player = button.closest('.tts-player');
+                    if (player && player.dataset.ttsState !== desiredState) {
+                        setTtsPlayerState(player, desiredState, '');
+                    }
+                });
+            }
+            function playTtsUrl(player, text, objectUrl) {
+                const audio = new parentWin.Audio(objectUrl);
+                ttsState.audio = audio;
+                ttsState.activeText = text;
+                ttsState.isPaused = false;
+                applyPlaybackRate(audio, ttsState.speed);
+                setTtsPlayerState(player, 'playing', '');
+                syncSpeedButtons();
+                audio.onended = () => {
+                    if (ttsState.audio === audio) stopTts();
+                };
+                audio.onerror = () => {
+                    if (ttsState.audio === audio) {
+                        stopTts();
+                        showTtsError(player, 'Playback failed');
+                    }
+                };
+                audio.play().catch(() => {
+                    if (ttsState.audio === audio) {
+                        stopTts();
+                        showTtsError(player, 'Playback blocked');
+                    }
+                });
+            }
+            if (ttsState.activeChatId !== activeChatId) {
+                stopTts();
+                ttsState.activeChatId = activeChatId;
+            }
+            if (parentWin.__bavatinoTtsClickHandler) {
+                doc.body.removeEventListener(
+                    'click', parentWin.__bavatinoTtsClickHandler, true
+                );
+            }
+            parentWin.__bavatinoTtsClickHandler = async (event) => {
+                const rewindBtn = event.target.closest?.('.tts-rewind-btn');
+                if (rewindBtn) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    seekTts(-TTS_SEEK_SECONDS);
+                    return;
+                }
+                const forwardBtn = event.target.closest?.('.tts-forward-btn');
+                if (forwardBtn) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    seekTts(TTS_SEEK_SECONDS);
+                    return;
+                }
+                const stopBtn = event.target.closest?.('.tts-stop-btn');
+                if (stopBtn) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    stopTts();
+                    return;
+                }
+                const speedBtn = event.target.closest?.('.tts-speed-btn');
+                if (speedBtn) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    const idx = TTS_SPEED_STEPS.indexOf(ttsState.speed);
+                    ttsState.speed = TTS_SPEED_STEPS[(idx + 1) % TTS_SPEED_STEPS.length];
+                    parentWin.localStorage.setItem(
+                        'bavatino-tts-speed', String(ttsState.speed)
+                    );
+                    if (ttsState.audio) {
+                        applyPlaybackRate(ttsState.audio, ttsState.speed);
+                    }
+                    syncSpeedButtons();
+                    return;
+                }
+                const button = event.target.closest?.('.tts-play-btn');
+                if (!button) return;
+                const player = button.closest('.tts-player');
+                const text = (button.dataset.ttsText || '').trim();
+                if (!player || !text) return;
+                event.preventDefault();
+                event.stopPropagation();
+                if (player.dataset.ttsState === 'loading') {
+                    stopTts();
+                    return;
+                }
+                if (
+                    player.dataset.ttsState === 'playing'
+                    && ttsState.audio
+                    && ttsState.activeText === text
+                ) {
+                    ttsState.audio.pause();
+                    ttsState.isPaused = true;
+                    setTtsPlayerState(player, 'paused', '');
+                    return;
+                }
+                if (
+                    player.dataset.ttsState === 'paused'
+                    && ttsState.audio
+                    && ttsState.activeText === text
+                ) {
+                    applyPlaybackRate(ttsState.audio, ttsState.speed);
+                    ttsState.isPaused = false;
+                    setTtsPlayerState(player, 'playing', '');
+                    ttsState.audio.play().catch(() => {
+                        stopTts();
+                        showTtsError(player, 'Playback blocked');
+                    });
+                    return;
+                }
+                stopTts();
+                ttsState.activeText = text;
+                if (ttsState.cache.has(text)) {
+                    playTtsUrl(player, text, ttsState.cache.get(text));
+                    return;
+                }
+                const controller = new AbortController();
+                ttsState.controller = controller;
+                setTtsPlayerState(player, 'loading', '');
+                try {
+                    const response = await fetch(`${ttsApiUrl}/tts`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ text }),
+                        signal: controller.signal,
+                    });
+                    if (ttsState.controller !== controller) return;
+                    if (!response.ok) {
+                        let detail = 'Audio unavailable';
+                        try {
+                            const payload = await response.json();
+                            if (payload && payload.detail) detail = payload.detail;
+                        } catch (_err) {}
+                        ttsState.controller = null;
+                        ttsState.activeText = null;
+                        showTtsError(player, detail);
+                        return;
+                    }
+                    const blob = await response.blob();
+                    if (ttsState.controller !== controller) return;
+                    ttsState.controller = null;
+                    const objectUrl = parentWin.URL.createObjectURL(blob);
+                    ttsState.cache.set(text, objectUrl);
+                    if (ttsState.cache.size > 20) {
+                        const oldestKey = ttsState.cache.keys().next().value;
+                        const oldestUrl = ttsState.cache.get(oldestKey);
+                        ttsState.cache.delete(oldestKey);
+                        if (oldestUrl) parentWin.URL.revokeObjectURL(oldestUrl);
+                    }
+                    playTtsUrl(player, text, objectUrl);
+                } catch (err) {
+                    if (err && err.name === 'AbortError') return;
+                    if (ttsState.controller === controller) {
+                        ttsState.controller = null;
+                        ttsState.activeText = null;
+                        showTtsError(player, 'Cannot reach TTS service');
+                    }
+                }
+            };
+            doc.body.addEventListener(
+                'click', parentWin.__bavatinoTtsClickHandler, true
+            );
             function positionWelcome() {
                 if (!doc.querySelector('.main-header')) return;
                 const main = doc.querySelector('.stMain');
                 if (main) main.scrollTop = 0;
             }
+            function syncDefaultSidebarState() {
+                const mode = parentWin.innerWidth <= 768 ? 'mobile' : 'desktop';
+                if (parentWin.__bavatinoSidebarBreakpoint === mode) return;
+                const sidebar = doc.querySelector('[data-testid="stSidebar"]');
+                if (!sidebar) return;
+                parentWin.__bavatinoSidebarBreakpoint = mode;
+                const expanded = sidebar.getAttribute('aria-expanded') === 'true';
+                if (mode === 'mobile' && expanded) {
+                    const collapseBtn = doc.querySelector(
+                        '[data-testid="stSidebarCollapseButton"] button'
+                    );
+                    if (collapseBtn) collapseBtn.click();
+                } else if (mode === 'desktop' && !expanded) {
+                    const expandBtn = doc.querySelector(
+                        '[data-testid="stExpandSidebarButton"] button, '
+                        + '[data-testid="stSidebarCollapsedControl"] button, '
+                        + '[data-testid="stExpandSidebarButton"]'
+                    );
+                    if (expandBtn) expandBtn.click();
+                }
+            }
             function alignComposerControls() {
                 syncThemeControl();
                 replaceUnloadedMaterialIcons();
+                syncDefaultSidebarState();
+                syncTtsButtons();
                 const submitBtn = doc.querySelector(
                     '[data-testid="stChatInputSubmitButton"]'
                 );
@@ -549,6 +960,8 @@ def render_browser_bridge() -> None:
         </script>
         """.replace(
             "__ACTIVE_CHAT_ID__", json.dumps(st.session_state.current_chat_id)
+        ).replace(
+            "__API_URL__", json.dumps(API_URL)
         ),
         height=0,
     )

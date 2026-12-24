@@ -140,23 +140,31 @@ def _preserve_markdown_line_breaks(text: str) -> str:
     return "\n".join(result)
 
 
-def format_answer(answer: str, source_links: dict | None = None) -> str:
-    escaped_currency = re.sub(r"(?<!\\)\$(?=\d)", r"\\$", answer)
-    spaced_answer = _preserve_markdown_line_breaks(escaped_currency)
+_SOURCE_LINE_PATTERN = re.compile(r"(?im)^Source:\s*(.+?)\s*$")
+_SOURCE_TOKEN_PATTERN = re.compile(r"\[[^\]]+\]\([^)]+\)|\[[^\]]+\]|[^,]+")
+_MD_LINK_PATTERN = re.compile(r"^\[([^\]]+)\]\(([^)]+)\)$")
 
-    def _replace_source_line(match: re.Match) -> str:
-        raw_sources = match.group(1)
-        tokens = re.findall(r"\[[^\]]+\]|[^,]+", raw_sources)
-        formatted_items: list[str] = []
-        for token in tokens:
-            item = token.strip()
-            if not item:
-                continue
-            if "](" in item:
-                if item not in formatted_items:
-                    formatted_items.append(item)
-                continue
-            display = item[1:-1].strip() if item.startswith("[") and item.endswith("]") else item
+
+def _parse_source_items(
+    raw_sources: str,
+    source_links: dict | None = None,
+) -> list[dict[str, str]]:
+    items: list[dict[str, str]] = []
+    seen: set[tuple[str, str]] = set()
+    for token in _SOURCE_TOKEN_PATTERN.findall(raw_sources or ""):
+        item = token.strip()
+        if not item:
+            continue
+        md_match = _MD_LINK_PATTERN.match(item)
+        if md_match:
+            label = md_match.group(1).strip()
+            url = md_match.group(2).strip()
+        else:
+            display = (
+                item[1:-1].strip()
+                if item.startswith("[") and item.endswith("]")
+                else item
+            )
             doc_id = display.split("|", 1)[0].strip()
             link = _lookup_source_link(doc_id, source_links) if source_links else None
             if link and link.get("url"):
@@ -164,19 +172,240 @@ def format_answer(answer: str, source_links: dict | None = None) -> str:
                 if url.startswith("/"):
                     url = f"{API_URL}{url}"
                 label = (link.get("record_key") or doc_id).strip()
-                safe_label = label.replace("[", r"\[").replace("]", r"\]")
-                formatted = f"[{safe_label}]({url})"
             else:
-                formatted = doc_id
-            if formatted and formatted not in formatted_items:
-                formatted_items.append(formatted)
+                label = doc_id
+                url = ""
+        key = (label, url)
+        if label and key not in seen:
+            seen.add(key)
+            items.append({"label": label, "url": url})
+    return items
+
+
+def format_answer(answer: str, source_links: dict | None = None) -> str:
+    escaped_currency = re.sub(r"(?<!\\)\$(?=\d)", r"\\$", answer)
+    spaced_answer = _preserve_markdown_line_breaks(escaped_currency)
+
+    def _replace_source_line(match: re.Match) -> str:
+        formatted_items: list[str] = []
+        for entry in _parse_source_items(match.group(1), source_links):
+            label = entry["label"]
+            url = entry["url"]
+            if url:
+                safe_label = label.replace("[", r"\[").replace("]", r"\]")
+                formatted_items.append(f"[{safe_label}]({url})")
+            else:
+                formatted_items.append(label)
         return f"*Source: {', '.join(formatted_items)}*"
 
-    return re.sub(
-        r"(?im)^Source:\s*(.+?)\s*$",
-        _replace_source_line,
-        spaced_answer,
-    )
+    return _SOURCE_LINE_PATTERN.sub(_replace_source_line, spaced_answer)
+
+
+_LIST_OR_BLOCK_PREFIX = re.compile(
+    r"^\s*(?:[-*+•]\s+|\d+[.)]\s+|#{1,6}\s+|```|>)"
+)
+_LEADING_TRANSITION_PATTERN = re.compile(
+    r"^(?:(?:sure|certainly|of course|absolutely|yes|here(?:'s| is| are)|"
+    r"below (?:is|are)|the following|"
+    r"based on (?:the )?(?:provided |available )?(?:context|documents?|documentation|information)|"
+    r"according to (?:the )?(?:provided |available )?(?:context|documents?|documentation)|"
+    r"assuming\b|to answer your question|key points(?: to remember)?|the key\b|"
+    r"in summary|to summarize)\b)",
+    re.IGNORECASE,
+)
+_TRAILING_FILLER_PATTERN = re.compile(
+    r"^(?:let me know if\b|please let me know\b|feel free to\b|"
+    r"if you (?:need|want|would like|have)\b|hope this helps\b|would you like\b|"
+    r"do you want me to\b|note:|please note\b|assumptions?:|assuming\b|"
+    r"disclaimer:)",
+    re.IGNORECASE,
+)
+
+
+def _extract_main_speech_content(body_raw: str) -> str:
+    """Drop leading transition/assumption lines and trailing filler paragraphs."""
+    normalized = (body_raw or "").replace("\r\n", "\n").replace("\r", "\n").strip()
+    if not normalized:
+        return ""
+    blocks = [block.strip() for block in re.split(r"\n\s*\n", normalized) if block.strip()]
+    if not blocks:
+        return ""
+
+    first_lines = blocks[0].splitlines()
+    if (
+        len(first_lines) >= 2
+        and not _LIST_OR_BLOCK_PREFIX.match(first_lines[0])
+        and _LIST_OR_BLOCK_PREFIX.match(first_lines[1])
+    ):
+        lead_line = first_lines[0].strip()
+        if lead_line.endswith(":") or (
+            len(lead_line) <= 220 and _LEADING_TRANSITION_PATTERN.match(lead_line)
+        ):
+            blocks = [lead_line, "\n".join(first_lines[1:]).strip(), *blocks[1:]]
+
+    while len(blocks) > 1:
+        first = blocks[0]
+        if _LIST_OR_BLOCK_PREFIX.match(first):
+            break
+        if first.endswith(":") or (
+            len(first) <= 220 and _LEADING_TRANSITION_PATTERN.match(first)
+        ):
+            blocks.pop(0)
+        else:
+            break
+
+    while len(blocks) > 1:
+        last = blocks[-1]
+        if _LIST_OR_BLOCK_PREFIX.match(last):
+            break
+        if _TRAILING_FILLER_PATTERN.match(last):
+            blocks.pop()
+        else:
+            break
+
+    if not blocks:
+        return normalized
+    return "\n\n".join(blocks)
+
+
+def prepare_tts_text(text: str, max_length: int = 5000) -> str:
+    """Normalize main answer Markdown into a single-line string for speech."""
+    main_text = _extract_main_speech_content(text)
+    if not main_text:
+        return ""
+    cleaned = re.sub(r"```[\s\S]*?```", " Code block omitted. ", main_text)
+    cleaned = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", cleaned)
+    cleaned = cleaned.replace(r"\$", "$")
+    cleaned = re.sub(r"[#*`_~>|]", "", cleaned)
+
+    segments: list[str] = []
+    for block in re.split(r"\n\s*\n", cleaned):
+        current: list[str] = []
+        for raw_line in block.splitlines():
+            line = raw_line.strip()
+            if not line:
+                continue
+            bullet_match = re.match(r"^(?:[-*+•]\s+|\d+[.)]\s+)(.*)$", line)
+            if bullet_match:
+                if current:
+                    segments.append(" ".join(current))
+                    current = []
+                item_text = bullet_match.group(1).strip()
+                if item_text:
+                    current.append(item_text)
+            else:
+                current.append(line)
+        if current:
+            segments.append(" ".join(current))
+
+    normalized_segments: list[str] = []
+    for index, seg in enumerate(segments):
+        seg = re.sub(r"\s+", " ", seg).strip()
+        if not seg:
+            continue
+        if index < len(segments) - 1 and seg[-1] not in ".!?:;,":
+            seg = f"{seg}."
+        normalized_segments.append(seg)
+
+    speech = re.sub(r"\s+", " ", " ".join(normalized_segments)).strip()
+    if len(speech) <= max_length:
+        return speech
+    clipped = speech[:max_length]
+    sentence_end = max(clipped.rfind("."), clipped.rfind("!"), clipped.rfind("?"))
+    if sentence_end >= max_length // 2:
+        return clipped[: sentence_end + 1].strip()
+    word_end = clipped.rfind(" ")
+    if word_end > 0:
+        return clipped[:word_end].strip()
+    return clipped.strip()
+
+
+def split_answer_and_sources(
+    answer: str,
+    source_links: dict | None = None,
+) -> tuple[str, list[dict[str, str]], str]:
+    """Separate body Markdown, parsed source items, and speakable TTS text."""
+    source_items: list[dict[str, str]] = []
+    seen: set[tuple[str, str]] = set()
+    for match in _SOURCE_LINE_PATTERN.finditer(answer or ""):
+        for entry in _parse_source_items(match.group(1), source_links):
+            key = (entry["label"], entry["url"])
+            if key not in seen:
+                seen.add(key)
+                source_items.append(entry)
+    body_raw = _SOURCE_LINE_PATTERN.sub("", answer or "")
+    body_raw = re.sub(r"\n{3,}", "\n\n", body_raw).strip()
+    body_markdown = format_answer(body_raw, source_links) if body_raw else ""
+    speakable_text = prepare_tts_text(body_raw)
+    return body_markdown, source_items, speakable_text
+
+
+def build_answer_footer_html(
+    source_items: list[dict[str, str]],
+    speakable_text: str,
+) -> str:
+    """Build single-line HTML aligning Source links left and TTS button right."""
+    if not source_items and not speakable_text:
+        return ""
+    if source_items:
+        rendered_sources: list[str] = []
+        for entry in source_items:
+            safe_label = escape(entry["label"])
+            if entry["url"]:
+                safe_url = escape(entry["url"], quote=True)
+                rendered_sources.append(
+                    f'<a href="{safe_url}" target="_blank" '
+                    f'rel="noopener noreferrer">{safe_label}</a>'
+                )
+            else:
+                rendered_sources.append(f"<span>{safe_label}</span>")
+        source_html = (
+            '<div class="answer-source-line"><em>Source: '
+            f'{", ".join(rendered_sources)}</em></div>'
+        )
+    else:
+        source_html = (
+            '<div class="answer-source-line answer-source-line--empty" '
+            'aria-hidden="true"></div>'
+        )
+    tts_html = ""
+    if speakable_text:
+        safe_tts_text = escape(speakable_text, quote=True)
+        tts_html = (
+            '<div class="tts-player" data-tts-state="idle">'
+            '<span class="tts-status-label" aria-live="polite"></span>'
+            '<div class="tts-controls">'
+            '<button type="button" class="tts-speed-btn" '
+            'aria-label="Voice speed 1x" title="Change voice speed">1x</button>'
+            '<button type="button" class="tts-rewind-btn" '
+            'aria-label="Rewind 10 seconds" title="Rewind 10 seconds">'
+            '<span class="tts-rewind-icon" aria-hidden="true"></span>'
+            "</button>"
+            '<button type="button" class="tts-forward-btn" '
+            'aria-label="Forward 10 seconds" title="Forward 10 seconds">'
+            '<span class="tts-forward-icon" aria-hidden="true"></span>'
+            "</button>"
+            '<button type="button" class="tts-stop-btn" '
+            'aria-label="Stop reading" title="Stop">'
+            '<span class="tts-stop-icon" aria-hidden="true"></span>'
+            "</button>"
+            '<button type="button" class="tts-play-btn" '
+            f'data-tts-text="{safe_tts_text}" '
+            'aria-label="Listen to answer" title="Listen to answer">'
+            '<span class="tts-btn-icon" aria-hidden="true"></span>'
+            "</button>"
+            "</div></div>"
+        )
+    return f'<div class="answer-footer-row">{source_html}{tts_html}</div>'
+
+
+def render_answer_footer(
+    source_items: list[dict[str, str]],
+    speakable_text: str,
+) -> None:
+    html = build_answer_footer_html(source_items, speakable_text)
+    if html:
+        st.markdown(html, unsafe_allow_html=True)
 
 
 def _render_file_attachment(attachment: dict) -> None:
@@ -227,9 +456,14 @@ def _render_answer(data: dict) -> None:
     clarification_options = data.get("clarification_options") or []
     with st.chat_message("assistant"):
         render_response_header(data["latency_ms"])
-        st.markdown(format_answer(data["answer"], source_links))
+        body_markdown, source_items, speakable_text = split_answer_and_sources(
+            data["answer"], source_links
+        )
+        if body_markdown:
+            st.markdown(body_markdown)
         if attachment:
             _render_file_attachment(attachment)
+        render_answer_footer(source_items, speakable_text)
         if not clarification_options:
             render_confidence(data["confidence"])
     meta = {
@@ -394,7 +628,11 @@ def _render_messages() -> None:
                 source_links = metadata.get("source_links") or _resolve_legacy_source_links(
                     metadata.get("sources", [])
                 )
-                st.markdown(format_answer(message["content"], source_links))
+                body_markdown, source_items, speakable_text = split_answer_and_sources(
+                    message["content"], source_links
+                )
+                if body_markdown:
+                    st.markdown(body_markdown)
                 if metadata.get("file_attachment"):
                     _render_file_attachment(metadata["file_attachment"])
                 if (
@@ -403,6 +641,7 @@ def _render_messages() -> None:
                     and not st.session_state.active_request
                 ):
                     _render_clarification_options(clarification_options, message_index)
+                render_answer_footer(source_items, speakable_text)
                 if metadata and not clarification_options:
                     render_confidence(metadata.get("confidence", 0))
     if st.session_state.chat_error:

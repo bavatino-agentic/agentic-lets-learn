@@ -150,25 +150,19 @@ That is it. This single command:
 **Note**
 \- First run: ~30 seconds to embed documents and build the index.
 \- Every run after: index loads from disk, starts in under 5 seconds.
-To stop: press Ctrl+C in the terminal.
+\- To stop: press Ctrl+C in the terminal.
 
 ---
 
 ## RAG Development and Evaluation Workflow
 
-1. Production RAG behavior is implemented under `src/agent/`.
-
-2. Imports formerly under `app.core` and `app.backend` now use `src.agent` and `src.api`, respectively.
-
-3. Use `src.api.conn: app` as the API entry point and `src/frontend/index.py` as the Streamlit entry point.
-
-4. When upgrading an existing checkout, move `app/query_log.jsonl` to `data/query_log.jsonl` before removing the old `app` directory. If the destination already exists, back up or merge the files first.
-
-5. Query logs contain questions and answer excerpts and are excluded from Git.
-
-6. The notebooks are optional exploration and learning references. Running them is not required to build, start, evaluate, or operate the application.
-
-7. This is a retrieval-and-validation workflow, not base-model training or fine-tuning.
+\1. Production RAG behavior is implemented under `src/agent/`.
+\2. Imports formerly under `app.core` and `app.backend` now use `src.agent` and `src.api`, respectively.
+\3. Use `src.api.conn: app` as the API entry point and `src/frontend/index.py` as the Streamlit entry point.
+\4. When upgrading an existing checkout, move `app/query_log.jsonl` to `data/query_log.jsonl` before removing the old `app` directory. If the destination already exists, back up or merge the files first.
+\5. Query logs contain questions and answer excerpts and are excluded from Git.
+\6. The notebooks are optional exploration and learning references. Running them is not required to build, start, evaluate, or operate the application.
+\7. This is a retrieval-and-validation workflow, not base-model training or fine-tuning.
 
 ### Text-to-speech API
 
@@ -193,15 +187,15 @@ The Streamlit **Knowledge Uploads** panel, available from the chat composer,
 supports PNG, JPEG, PDF, TXT, CSV, and Markdown files. The configured
 Gemini-compatible vision model:
 
-1. OCRs the upload and extracts a fixed document schema.
-2. Matches the stable `record_key` against previously approved records.
-3. Produces field-level differences and stages the import in SQLite.
-4. Requires an HR reviewer to approve or reject the staged extraction.
-5. Writes approved content as section-aware text into
+\1. OCRs the upload and extracts a fixed document schema.
+\2. Matches the stable `record_key` against previously approved records.
+\3. Produces field-level differences and stages the import in SQLite.
+\4. Requires an HR reviewer to approve or reject the staged extraction.
+\5. Writes approved content as section-aware text into
    `data/dataset/record/<category>/<original-name>.txt` and refreshes ChromaDB,
    BGE embeddings, BM25, and reranking. The original uploaded extension is
    replaced with `.txt`; the filename stem and category are preserved.
-6. Persists approval events in `data/upload_audit.jsonl` and
+\6. Persists approval events in `data/upload_audit.jsonl` and
    `data/manual_uploads.sqlite3`.
 
 Built-in knowledge belongs under `data/dataset/system/<category>/`. Approved
@@ -260,21 +254,21 @@ Judge reason and confidence remain in the queue for audit. Rejected proposals re
 
 ### Execution Instructions (Step-by-step)
 
-1. Configure the provider values in `.env`.
+\1. Configure the provider values in `.env`.
 
-2. Build or refresh the persistent index:
+\2. Build or refresh the persistent index:
 
 ```powershell
 .\.venv\Scripts\python.exe -m src.agent.rag.indexer
 ```
 
-3. Run the retrieval and answer evaluation workflow:
+\3. Run the retrieval and answer evaluation workflow:
 
 ```powershell
 .\.venv\Scripts\python.exe -m src.agent.evaluation.runner
 ```
 
-4. Start the production API and UI:
+\4. Start the production API and UI:
 
 ```powershell
 .\.venv\Scripts\python.exe main.py
@@ -286,11 +280,11 @@ The index automatically rebuilds when files under `data/dataset/` change. Add fa
 
 ### Latest executable evaluation
 
-- **Evaluation date:** 2026-12-22
-- **Runner:** `src/agent/evaluation/runner.py`
-- **Model:** `gemini-3.5-flash`
-- **Index:** 47 chunks loaded from the persistent ChromaDB index
-- **Evaluation set:** 2 pricing-policy golden cases
+\- **Evaluation date:** 2026-12-22
+\- **Runner:** `src/agent/evaluation/runner.py`
+\- **Model:** `gemini-3.5-flash`
+\- **Index:** 47 chunks loaded from the persistent ChromaDB index
+\- **Evaluation set:** 2 pricing-policy golden cases
 
 | Metric | Result | Definition |
 | --- | ---: | --- |
@@ -323,13 +317,13 @@ The result confirms the current pricing scenarios retrieve the intended source
 and produce the expected factual phrases. It is a small, local regression
 baseline rather than a statistically representative quality benchmark.
 
-- Retrieval is reported as a document-level hit rate because every case has one
+\- Retrieval is reported as a document-level hit rate because every case has one
   expected document; it is not mean average precision or recall at the chunk level.
-- Answer correctness is phrase containment, not semantic equivalence, factuality,
+\- Answer correctness is phrase containment, not semantic equivalence, factuality,
   groundedness, or citation correctness.
-- The current set contains two cases and should be expanded before using the
+\- The current set contains two cases and should be expanded before using the
   score as a release-quality gate.
-- Ragas faithfulness/relevance metrics and a separate independent LLM-judge
+\- Ragas faithfulness/relevance metrics and a separate independent LLM-judge
   report are not included in this executable result yet. The teaching notebook
   can be used for Ragas experiments, but it is not part of the production
   evaluation command.
@@ -353,11 +347,11 @@ The chatbot opens in your browser at <http://localhost:8501>
 
 Try these:
 
-- How many projects can I have on the free tier?
-- How much does the Pro plan cost?
-- Does the free tier include Jira integration?
-- Can I recover a deleted task?
-- What happens if I forget my password?
+\- How many projects can I have on the free tier?
+\- How much does the Pro plan cost?
+\- Does the free tier include Jira integration?
+\- Can I recover a deleted task?
+\- What happens if I forget my password?
 
 *The API docs are also available at* <http://localhost:8000/docs>
 
@@ -403,10 +397,34 @@ The file is created when the application starts and is excluded from Git.
 | ModuleNotFoundError | Run pip install -r requirements.txt |
 | No APIs key found error | Check .env exists, and key has no extra spaces |
 | Browser does not open | Go to <http://localhost:8501> manually |
-| Port already in use | Restart machine, or change ports in main.py |
+| Port already in use | Stop the old server on ports `8000` / `8501` (see below), or change ports in `main.py` |
 | 503 model or endpoint not found | For Gemini, set `LLM_API_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/` and verify `LLM_MODEL`; restart the app after editing `.env`. |
 | Index builds every time | Do not delete data/index_store/ between runs |
 | Slow first startup | Normal — embedding ~30 docs takes ~30 seconds once |
 | UI changes do not take effect | Restart the frontend (`streamlit run src/frontend/index.py`) |
 | APIs errors | restart APIs (`uvicorn src.api.conn:app --port 8000`) |
+
+### Stopping an existing server (ports 8000 / 8501)
+
+If `python main.py` reports that port `8000` (API) or `8501` (Streamlit) is already in use, stop the old process before starting again:
+
+- **PowerShell (fastest):**
+
+  ```powershell
+  Get-NetTCPConnection -LocalPort 8000,8501 -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique | ForEach-Object { Stop-Process -Id $_ -Force }
+  ```
+
+- **Command Prompt (`cmd`):**
+
+  ```cmd
+  netstat -ano | findstr ":8000 :8501"
+  taskkill /PID <PID> /F
+  ```
+
+  Replace `<PID>` with the process ID shown in the last column.
+
+- **Task Manager:** Press `Ctrl+Shift+Esc`, open **Details** (or **Processes**), select the old `python.exe` / `streamlit.exe` process, and click **End task**.
+
+After stopping the old server, run `python main.py` again. Pressing `Ctrl+C` in `python main.py` automatically terminates both the API and Streamlit child processes.
+
 ---
