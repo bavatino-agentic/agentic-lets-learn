@@ -5,7 +5,15 @@
       "\\b(hey there|howdy|greetings)\\b",
       "\\b(what's up|sup|yo)\\b"
     ],
-    "answer": "Hello! I am a helpful assistant. Ask me about something."
+    "answer": "Hello! How can I help you today?",
+    "phrases": [
+      "xin chào",
+      "ni ho"
+    ],
+    "answers": {
+      "xin chào": "Xin chào! Tôi có thể giúp gì cho bạn hôm nay?",
+      "ni ho": "Hello! How can I help you today?"
+    }
   },
   "thanks": {
     "patterns": [
@@ -87,6 +95,7 @@
       "an "
     ],
     "supported_count": 75,
+    "source": "text_to_speech",
     "supported_languages": {
       "afrikaans": "Afrikaans",
       "albanian": "Albanian",
@@ -180,7 +189,7 @@
       "\\b(weather|forecast|sports score|stock price|lottery|horoscope)\\b",
       "\\b(tell me a joke|write a poem|compose a song)\\b"
     ],
-    "answer": "Yes, I can understand and communicate in Vietnamese. How can I help you today?",
+    "answer": "I am an AI virtual assistant created to help answer your questions and assist you with information. How can I help you today?",
     "phrases": [
       "if you were created in 2026, you get the current year then subtract the created year, you are 1 year old",
       "how old are you",
@@ -189,7 +198,8 @@
       "can you sing a song",
       "you cannot sing",
       "can you sing",
-      "can you speak vietnamese"
+      "can you speak vietnamese",
+      "tell me something about you"
     ],
     "answers": {
       "if you were created in 2026, you get the current year then subtract the created year, you are 1 year old": "That is a logical way to calculate age! How can I assist you today?",
@@ -199,7 +209,8 @@
       "can you sing a song": "I can't sing out loud, but I can write lyrics or help answer your questions! How can I assist you today?",
       "you cannot sing": "That's true, I don't have a voice to sing! However, I can help answer your questions.",
       "can you sing": "I can't sing out loud, but I can write songs, lyrics, or rhymes for you!",
-      "can you speak vietnamese": "Yes, I can understand and communicate in Vietnamese. How can I help you today?"
+      "can you speak vietnamese": "Yes, I can understand and communicate in Vietnamese. How can I help you today?",
+      "tell me something about you": "I am an AI virtual assistant created to help answer your questions and assist you with information. How can I help you today?"
     }
   },
   "noise": {

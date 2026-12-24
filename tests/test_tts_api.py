@@ -322,10 +322,34 @@ class ChatTTSHelperTests(unittest.TestCase):
 
         self.assertEqual(build_answer_footer_html([], ""), "")
 
+    def test_build_answer_footer_html_shows_no_information_source_when_requested(self):
+        from src.frontend.components.chat import build_answer_footer_html
+
+        fallback_html = build_answer_footer_html(
+            [],
+            "I don't have enough information to answer that.",
+            empty_source_label="no information",
+        )
+        self.assertNotIn("\n", fallback_html)
+        self.assertIn("<em>Source: <span>no information</span></em>", fallback_html)
+        self.assertIn("tts-play-btn", fallback_html)
+
+        plain_html = build_answer_footer_html([], "Hello")
+        self.assertIn("answer-source-line--empty", plain_html)
+        self.assertNotIn("no information", plain_html)
+
+        underscore_html = build_answer_footer_html(
+            [], "Hello!", empty_source_label="_"
+        )
+        self.assertNotIn("\n", underscore_html)
+        self.assertIn("<em>Source: <span>_</span></em>", underscore_html)
+        self.assertIn("tts-play-btn", underscore_html)
+
 
 class LanguageAbilityEdgeCaseTests(unittest.TestCase):
     def test_supported_languages_return_fast_path_yes(self):
         from src.agent.rag.edge_cases import short_circuit_question
+        from src.frontend.components.chat import split_answer_and_sources
 
         for prompt, expected in (
             ("Can you speak Vietnamese?", "Yes, I can speak Vietnamese!"),
@@ -337,7 +361,12 @@ class LanguageAbilityEdgeCaseTests(unittest.TestCase):
                 result = short_circuit_question(prompt)
                 self.assertIsNotNone(result)
                 self.assertTrue(result["fast_path"])
+                self.assertEqual(result["sources"], ["text_to_speech"])
                 self.assertIn(expected, result["answer"])
+                self.assertIn("Source: text_to_speech", result["answer"])
+                _, sources, speakable = split_answer_and_sources(result["answer"])
+                self.assertEqual(sources, [{"label": "text_to_speech", "url": ""}])
+                self.assertNotIn("Source:", speakable)
 
     def test_unsupported_languages_explain_not_learned_yet(self):
         from src.agent.rag.edge_cases import short_circuit_question
@@ -351,8 +380,10 @@ class LanguageAbilityEdgeCaseTests(unittest.TestCase):
                 result = short_circuit_question(prompt)
                 self.assertIsNotNone(result)
                 self.assertTrue(result["fast_path"])
+                self.assertEqual(result["sources"], ["text_to_speech"])
                 self.assertIn(f"can't speak {language}", result["answer"])
                 self.assertIn("learn it and update later", result["answer"])
+                self.assertIn("Source: text_to_speech", result["answer"])
 
     def test_non_language_speak_questions_are_not_intercepted(self):
         from src.agent.rag.edge_cases import short_circuit_question

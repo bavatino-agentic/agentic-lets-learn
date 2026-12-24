@@ -343,9 +343,10 @@ def split_answer_and_sources(
 def build_answer_footer_html(
     source_items: list[dict[str, str]],
     speakable_text: str,
+    empty_source_label: str = "",
 ) -> str:
     """Build single-line HTML aligning Source links left and TTS button right."""
-    if not source_items and not speakable_text:
+    if not source_items and not speakable_text and not empty_source_label:
         return ""
     if source_items:
         rendered_sources: list[str] = []
@@ -362,6 +363,11 @@ def build_answer_footer_html(
         source_html = (
             '<div class="answer-source-line"><em>Source: '
             f'{", ".join(rendered_sources)}</em></div>'
+        )
+    elif empty_source_label:
+        source_html = (
+            '<div class="answer-source-line"><em>Source: '
+            f"<span>{escape(empty_source_label)}</span></em></div>"
         )
     else:
         source_html = (
@@ -402,8 +408,13 @@ def build_answer_footer_html(
 def render_answer_footer(
     source_items: list[dict[str, str]],
     speakable_text: str,
+    empty_source_label: str = "",
 ) -> None:
-    html = build_answer_footer_html(source_items, speakable_text)
+    html = build_answer_footer_html(
+        source_items,
+        speakable_text,
+        empty_source_label=empty_source_label,
+    )
     if html:
         st.markdown(html, unsafe_allow_html=True)
 
@@ -463,7 +474,16 @@ def _render_answer(data: dict) -> None:
             st.markdown(body_markdown)
         if attachment:
             _render_file_attachment(attachment)
-        render_answer_footer(source_items, speakable_text)
+        empty_source_label = (
+            "no_information"
+            if (not clarification_options and data.get("ok") is False)
+            else "__"
+        )
+        render_answer_footer(
+            source_items,
+            speakable_text,
+            empty_source_label=empty_source_label,
+        )
         if not clarification_options:
             render_confidence(data["confidence"])
     meta = {
@@ -641,7 +661,20 @@ def _render_messages() -> None:
                     and not st.session_state.active_request
                 ):
                     _render_clarification_options(clarification_options, message_index)
-                render_answer_footer(source_items, speakable_text)
+                empty_source_label = (
+                    "no information"
+                    if (
+                        bool(metadata)
+                        and metadata.get("ok") is False
+                        and not clarification_options
+                    )
+                    else "_"
+                )
+                render_answer_footer(
+                    source_items,
+                    speakable_text,
+                    empty_source_label=empty_source_label,
+                )
                 if metadata and not clarification_options:
                     render_confidence(metadata.get("confidence", 0))
     if st.session_state.chat_error:
