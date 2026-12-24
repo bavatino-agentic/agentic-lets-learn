@@ -22,13 +22,12 @@ lets-learn/
 │   │   │   ├── product/
 │   │   │   └── troubleshooting/
 │   │   └── record/                     <- Approved manual uploads
-│   │       └── <category>/<original-name>.txt
 │   ├── prompts/
 │   │   ├── lets-learn/
 │   │   ├── system.txt
 │   │   └── user_template.txt
-│   ├── index_store/                    <- auto-created, stores the built index
-│   └── tts_cache/                      <- auto-created TTS cache directory
+│   ├── index_store/                    <- Stores the built index
+│   └── tts_cache/                      <- TTS cache directory
 ├── src/
 │   ├── agent/
 │   │   ├── models/                     <- LLM and local model clients
@@ -43,12 +42,12 @@ lets-learn/
 │   ├── api/                            <- FastAPI backend and chat storage
 │   └── frontend/                       <- Streamlit UI, styles, and assets
 │       ├── components/
-│       │   ├── chat.py                 <- chat, composer, and async requests
-│       │   ├── sidebar.py              <- conversations and theme control
+│       │   ├── chat.py                 <- Chat, composer, and async requests
+│       │   ├── sidebar.py              <- Conversations and theme control
 │       │   ├── upload.py               <- OCR upload and approval popup
-│       │   ├── state.py                <- session and chat persistence
-│       │   └── ui.py                   <- shared assets and browser bridge
-│       └── index.py                    <- component composition entry point
+│       │   ├── state.py                <- Session and conversation persistence
+│       │   └── ui.py                   <- Shared assets and browser bridge
+│       └── index.py                    <- Component composition entry point
 ├── tests/
 ├── .env.example
 ├── main.py                             <- START HERE — runs everything
