@@ -510,6 +510,86 @@ class ManualUploadStoreTests(unittest.TestCase):
 
         self.assertEqual(fields, {"sections.New", "sections.Old"})
 
+    def test_review_cleans_up_rejected_and_superseded_upload_artifacts(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            store = ManualUploadStore(
+                root / "uploads.sqlite3",
+                root / "uploads",
+                root / "dataset",
+                root / "audit.jsonl",
+            )
+            rejected = store.create_import(
+                "rejected.pdf",
+                b"%PDF-1.4 reject me",
+                self._document("Rejected version."),
+            )
+            rejected_dir = root / "uploads" / rejected["id"]
+            self.assertTrue(rejected_dir.is_dir())
+            store.review(rejected["id"], "reject", "reviewer-1", "Outdated")
+            self.assertFalse(rejected_dir.exists())
+            self.assertEqual(store.get_import(rejected["id"])["status"], "rejected")
+            self.assertTrue(
+                any(
+                    ev["event"] == "rejected" and ev["import_id"] == rejected["id"]
+                    for ev in store.list_audit_events()
+                )
+            )
+
+            first = store.create_import(
+                "policy-v1.pdf",
+                b"%PDF-1.4 v1",
+                self._document("Version 1."),
+            )
+            store.review(first["id"], "approve", "reviewer-1")
+            first_dir = root / "uploads" / first["id"]
+            self.assertTrue(first_dir.is_dir())
+
+            second = store.create_import(
+                "policy-v2.pdf",
+                b"%PDF-1.4 v2",
+                self._document("Version 2."),
+            )
+            store.review(second["id"], "approve", "reviewer-1")
+            self.assertFalse(first_dir.exists())
+            self.assertIsNotNone(store.get_import_file(second["id"]))
+
+    def test_compact_storage_removes_orphans_and_vacuums_database(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            store = ManualUploadStore(
+                root / "uploads.sqlite3",
+                root / "uploads",
+                root / "dataset",
+                root / "audit.jsonl",
+            )
+            approved = store.create_import(
+                "approved.pdf",
+                b"%PDF-1.4 approved",
+                self._document("Approved body."),
+            )
+            store.review(approved["id"], "approve", "reviewer-1")
+            pending = store.create_import(
+                "pending.pdf",
+                b"%PDF-1.4 pending",
+                self._document("Pending body."),
+            )
+
+            orphan_dir = root / "uploads" / "orphan-dir"
+            orphan_dir.mkdir(parents=True)
+            (orphan_dir / "old.pdf").write_bytes(b"x" * 2048)
+            stray_file = root / "uploads" / "manual_uploads.sqlite3"
+            stray_file.write_bytes(b"stray")
+
+            result = store.compact_storage()
+            self.assertEqual(result["removed_files"], 2)
+            self.assertGreaterEqual(result["reclaimed_upload_bytes"], 2048 + 5)
+            self.assertFalse(orphan_dir.exists())
+            self.assertFalse(stray_file.exists())
+            self.assertIsNotNone(store.get_import_file(approved["id"]))
+            self.assertIsNotNone(store.get_import_file(pending["id"]))
+            self.assertGreater(result["db_bytes_after"], 0)
+
     @staticmethod
     def _document(content):
         from src.agent.ingestion.ocr import ExtractedDatasetDocument
