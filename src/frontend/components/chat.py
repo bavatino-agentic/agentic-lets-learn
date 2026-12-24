@@ -419,6 +419,30 @@ def render_answer_footer(
         st.markdown(html, unsafe_allow_html=True)
 
 
+def build_user_question_html(content: str) -> str:
+    """Build single-line HTML for a user message bubble and reuse button."""
+    normalized = (content or "").replace("\r\n", "\n").replace("\r", "\n")
+    text_html = escape(normalized).replace("\n", "&#10;")
+    attr_html = escape(normalized, quote=True).replace("\n", "&#10;")
+    return (
+        '<div class="user-question-block">'
+        f'<div class="user-question">{text_html}</div>'
+        '<div class="user-question-actions">'
+        '<button type="button" class="user-reuse-btn"'
+        f' data-reuse-question="{attr_html}"'
+        ' title="Copy question to chat input"'
+        ' aria-label="Copy question to chat input">'
+        '<span class="user-reuse-icon" aria-hidden="true"></span>'
+        "</button>"
+        "</div>"
+        "</div>"
+    )
+
+
+def render_user_question(content: str) -> None:
+    st.markdown(build_user_question_html(content), unsafe_allow_html=True)
+
+
 def _render_file_attachment(attachment: dict) -> None:
     if not attachment or not attachment.get("url"):
         return
@@ -636,10 +660,7 @@ def _render_messages() -> None:
     for message_index, message in enumerate(st.session_state.messages):
         with st.chat_message(message["role"]):
             if message["role"] == "user":
-                st.markdown(
-                    f'<div class="user-question">{escape(message["content"])}</div>',
-                    unsafe_allow_html=True,
-                )
+                render_user_question(message["content"])
             else:
                 metadata = message.get("meta", {})
                 clarification_options = metadata.get("clarification_options") or []
@@ -694,10 +715,7 @@ def _process_pending_question() -> None:
     st.session_state.chat_error = None
     save_message({"role": "user", "content": question})
     with st.chat_message("user"):
-        st.markdown(
-            f'<div class="user-question">{escape(question)}</div>',
-            unsafe_allow_html=True,
-        )
+        render_user_question(question)
     _ask_and_render(question, category)
     st.rerun()
 
@@ -714,9 +732,6 @@ def render_chat() -> None:
         st.session_state.chat_error = None
         save_message({"role": "user", "content": prompt})
         with st.chat_message("user"):
-            st.markdown(
-                f'<div class="user-question">{escape(prompt)}</div>',
-                unsafe_allow_html=True,
-            )
+            render_user_question(prompt)
         _ask_and_render(prompt)
         st.rerun()

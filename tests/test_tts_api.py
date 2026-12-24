@@ -347,6 +347,24 @@ class ChatTTSHelperTests(unittest.TestCase):
         self.assertIn("<em>Source: <span>__</span></em>", underscore_html)
         self.assertIn("tts-play-btn", underscore_html)
 
+    def test_build_user_question_html_is_single_line_and_escaped(self):
+        from src.frontend.components.chat import build_user_question_html
+
+        raw = 'Can you explain "A" & <B>?\r\nLine 2'
+        html = build_user_question_html(raw)
+        self.assertNotIn("\n", html)
+        self.assertNotIn("\r", html)
+        self.assertIn("user-question-block", html)
+        self.assertIn(
+            '<div class="user-question">Can you explain &quot;A&quot; &amp; &lt;B&gt;?&#10;Line 2</div>',
+            html,
+        )
+        self.assertIn("user-reuse-btn", html)
+        self.assertIn(
+            'data-reuse-question="Can you explain &quot;A&quot; &amp; &lt;B&gt;?&#10;Line 2"',
+            html,
+        )
+
 
 class LanguageAbilityEdgeCaseTests(unittest.TestCase):
     def test_supported_languages_return_fast_path_yes(self):
