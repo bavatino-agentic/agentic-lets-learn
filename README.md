@@ -155,14 +155,13 @@ That is it. This single command:
 ---
 
 ## RAG Development and Evaluation Workflow
-
-\1. Production RAG behavior is implemented under `src/agent/`.
-\2. Imports formerly under `app.core` and `app.backend` now use `src.agent` and `src.api`, respectively.
-\3. Use `src.api.conn: app` as the API entry point and `src/frontend/index.py` as the Streamlit entry point.
-\4. When upgrading an existing checkout, move `app/query_log.jsonl` to `data/query_log.jsonl` before removing the old `app` directory. If the destination already exists, back up or merge the files first.
-\5. Query logs contain questions and answer excerpts and are excluded from Git.
-\6. The notebooks are optional exploration and learning references. Running them is not required to build, start, evaluate, or operate the application.
-\7. This is a retrieval-and-validation workflow, not base-model training or fine-tuning.
+1. Production RAG behavior is implemented under `src/agent/`.
+2. Imports formerly under `app.core` and `app.backend` now use `src.agent` and `src.api`, respectively.
+3. Use `src.api.conn: app` as the API entry point and `src/frontend/index.py` as the Streamlit entry point.
+4. When upgrading an existing checkout, move `app/query_log.jsonl` to `data/query_log.jsonl` before removing the old `app` directory. If the destination already exists, back up or merge the files first.
+5. Query logs contain questions and answer excerpts and are excluded from Git.
+6. The notebooks are optional exploration and learning references. Running them is not required to build, start, evaluate, or operate the application.
+7. This is a retrieval-and-validation workflow, not base-model training or fine-tuning.
 
 ### Text-to-speech API
 
@@ -187,15 +186,15 @@ The Streamlit **Knowledge Uploads** panel, available from the chat composer,
 supports PNG, JPEG, PDF, TXT, CSV, and Markdown files. The configured
 Gemini-compatible vision model:
 
-\1. OCRs the upload and extracts a fixed document schema.
-\2. Matches the stable `record_key` against previously approved records.
-\3. Produces field-level differences and stages the import in SQLite.
-\4. Requires an HR reviewer to approve or reject the staged extraction.
-\5. Writes approved content as section-aware text into
+1. OCRs the upload and extracts a fixed document schema.
+2. Matches the stable `record_key` against previously approved records.
+3. Produces field-level differences and stages the import in SQLite.
+4. Requires an HR reviewer to approve or reject the staged extraction.
+5. Writes approved content as section-aware text into
    `data/dataset/record/<category>/<original-name>.txt` and refreshes ChromaDB,
    BGE embeddings, BM25, and reranking. The original uploaded extension is
    replaced with `.txt`; the filename stem and category are preserved.
-\6. Persists approval events in `data/upload_audit.jsonl` and
+6. Persists approval events in `data/upload_audit.jsonl` and
    `data/manual_uploads.sqlite3`.
 
 Built-in knowledge belongs under `data/dataset/system/<category>/`. Approved
@@ -254,21 +253,21 @@ Judge reason and confidence remain in the queue for audit. Rejected proposals re
 
 ### Execution Instructions (Step-by-step)
 
-\1. Configure the provider values in `.env`.
+1. Configure the provider values in `.env`.
 
-\2. Build or refresh the persistent index:
+2. Build or refresh the persistent index:
 
 ```powershell
 .\.venv\Scripts\python.exe -m src.agent.rag.indexer
 ```
 
-\3. Run the retrieval and answer evaluation workflow:
+3. Run the retrieval and answer evaluation workflow:
 
 ```powershell
 .\.venv\Scripts\python.exe -m src.agent.evaluation.runner
 ```
 
-\4. Start the production API and UI:
+4. Start the production API and UI:
 
 ```powershell
 .\.venv\Scripts\python.exe main.py
