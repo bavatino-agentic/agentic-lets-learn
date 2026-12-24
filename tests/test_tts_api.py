@@ -75,7 +75,7 @@ class TTSAPITests(unittest.TestCase):
         with patch("src.api.conn.get_tts_provider", return_value=provider):
             response = self.client.post("/tts", json={"text": "Hello"})
         self.assertEqual(response.status_code, 200)
-        provider.stream.assert_called_once_with("Hello", "en-US-AriaNeural", 1.0)
+        provider.stream.assert_called_once_with("Hello", "en-US-AriaNeural", 0.9)
 
     def test_reports_provider_failure_before_streaming(self):
         async def failed_audio(*args):
@@ -232,6 +232,8 @@ class ChatTTSHelperTests(unittest.TestCase):
         self.assertIn("tts-forward-btn", html)
         self.assertIn("tts-stop-btn", html)
         self.assertIn("tts-speed-btn", html)
+        self.assertIn(">0.9x</button>", html)
+        self.assertIn('aria-label="Voice speed 0.9x"', html)
         self.assertLess(html.index("tts-speed-btn"), html.index("tts-rewind-btn"))
         self.assertLess(html.index("tts-rewind-btn"), html.index("tts-forward-btn"))
         self.assertLess(html.index("tts-forward-btn"), html.index("tts-stop-btn"))

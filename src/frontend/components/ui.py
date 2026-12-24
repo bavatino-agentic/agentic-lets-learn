@@ -501,11 +501,14 @@ def render_browser_bridge() -> None:
                 'click', parentWin.__bavatinoThemeToggleHandler, true
             );
             doc.body.dataset.bavatinoThemeToggleBound = 'true';
-            const TTS_SPEED_STEPS = [0.75, 1, 1.25, 1.5, 1.75, 2];
+            const TTS_BASE_SPEED = 0.9;
+            const TTS_DEFAULT_SPEED = 0.9;
+            const TTS_SPEED_STORAGE_KEY = 'bavatino-tts-speed-v2';
+            const TTS_SPEED_STEPS = [0.75, 0.9, 1, 1.25, 1.5, 1.75, 2];
             const TTS_SEEK_SECONDS = 10;
             function readSavedTtsSpeed() {
-                const raw = Number(parentWin.localStorage.getItem('bavatino-tts-speed'));
-                return TTS_SPEED_STEPS.includes(raw) ? raw : 1;
+                const raw = Number(parentWin.localStorage.getItem(TTS_SPEED_STORAGE_KEY));
+                return TTS_SPEED_STEPS.includes(raw) ? raw : TTS_DEFAULT_SPEED;
             }
             const ttsState = parentWin.__bavatinoTtsState || (
                 parentWin.__bavatinoTtsState = {
@@ -537,7 +540,7 @@ def render_browser_bridge() -> None:
             }
             function applyPlaybackRate(audio, speed) {
                 if (!audio) return;
-                audio.playbackRate = speed;
+                audio.playbackRate = speed / TTS_BASE_SPEED;
                 if ('preservesPitch' in audio) audio.preservesPitch = true;
                 if ('mozPreservesPitch' in audio) audio.mozPreservesPitch = true;
                 if ('webkitPreservesPitch' in audio) audio.webkitPreservesPitch = true;
@@ -779,7 +782,7 @@ def render_browser_bridge() -> None:
                     const idx = TTS_SPEED_STEPS.indexOf(ttsState.speed);
                     ttsState.speed = TTS_SPEED_STEPS[(idx + 1) % TTS_SPEED_STEPS.length];
                     parentWin.localStorage.setItem(
-                        'bavatino-tts-speed', String(ttsState.speed)
+                        TTS_SPEED_STORAGE_KEY, String(ttsState.speed)
                     );
                     if (ttsState.audio) {
                         applyPlaybackRate(ttsState.audio, ttsState.speed);
@@ -835,7 +838,7 @@ def render_browser_bridge() -> None:
                     const response = await fetch(`${ttsApiUrl}/tts`, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ text }),
+                        body: JSON.stringify({ text, speed: TTS_BASE_SPEED }),
                         signal: controller.signal,
                     });
                     if (ttsState.controller !== controller) return;

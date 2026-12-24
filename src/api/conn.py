@@ -121,7 +121,7 @@ class BatchImportReviewRequest(BaseModel):
 class TTSRequest(BaseModel):
     text: str = Field(min_length=1, max_length=5000)
     voice: str = Field(default="en-US-AriaNeural", min_length=1, max_length=100)
-    speed: float = Field(default=1.0, ge=0.5, le=2.0)
+    speed: float = Field(default=0.9, ge=0.5, le=2.0)
 
 
 # ── Endpoints ─────────────────────────────────────────────────────────────────
