@@ -106,5 +106,94 @@ class TTSAPITests(unittest.TestCase):
         self.assertEqual(response.status_code, 502)
 
 
+class ChatTTSHelperTests(unittest.TestCase):
+    def test_split_answer_and_sources_extracts_sources_and_cleans_speech(self):
+        from src.frontend.components.chat import split_answer_and_sources
+
+        source_links = {
+            "DOCUMENT 01": {
+                "filename": "doc01.pdf",
+                "record_key": "DOCUMENT 01",
+                "url": "/datasets/imports/imp-01/file",
+            }
+        }
+        answer = (
+            "Price is $10 today.\n"
+            "- **Operations**: Wants capacity.\n\n"
+            "Source: [DOCUMENT 01 | Overview], legacy_note"
+        )
+        body_md, source_items, speakable = split_answer_and_sources(answer, source_links)
+
+        self.assertNotIn("Source:", body_md)
+        self.assertIn(r"\$10", body_md)
+        self.assertEqual(
+            source_items,
+            [
+                {
+                    "label": "DOCUMENT 01",
+                    "url": "http://localhost:8000/datasets/imports/imp-01/file",
+                },
+                {"label": "legacy_note", "url": ""},
+            ],
+        )
+        self.assertEqual(speakable, "Price is $10 today. Operations: Wants capacity.")
+        self.assertNotIn("Source:", speakable)
+
+    def test_split_answer_and_sources_handles_answer_without_source(self):
+        from src.frontend.components.chat import split_answer_and_sources
+
+        body_md, source_items, speakable = split_answer_and_sources(
+            "Simple answer without citations."
+        )
+        self.assertEqual(body_md, "Simple answer without citations.")
+        self.assertEqual(source_items, [])
+        self.assertEqual(speakable, "Simple answer without citations.")
+
+    def test_prepare_tts_text_cleans_markdown_and_truncates(self):
+        from src.frontend.components.chat import prepare_tts_text
+
+        raw = (
+            "Intro [Docs](https://example.com) and `code`.\n"
+            "```python\nprint('hi')\n```\n"
+            "- First item\n"
+            "+ Second item"
+        )
+        self.assertEqual(
+            prepare_tts_text(raw),
+            "Intro Docs and code. Code block omitted. First item Second item",
+        )
+
+        long_text = ("Sentence one. " * 400).strip()
+        truncated = prepare_tts_text(long_text, max_length=5000)
+        self.assertLessEqual(len(truncated), 5000)
+        self.assertTrue(truncated.endswith("."))
+
+    def test_build_answer_footer_html_is_single_line_and_escaped(self):
+        from src.frontend.components.chat import build_answer_footer_html
+
+        html = build_answer_footer_html(
+            [
+                {"label": "DOC <1>", "url": "http://localhost:8000/doc?a=1&b=2"},
+                {"label": "plain", "url": ""},
+            ],
+            'Say "hello" & <goodbye>',
+        )
+        self.assertNotIn("\n", html)
+        self.assertIn("answer-footer-row", html)
+        self.assertIn("DOC &lt;1&gt;", html)
+        self.assertIn("http://localhost:8000/doc?a=1&amp;b=2", html)
+        self.assertIn("<span>plain</span>", html)
+        self.assertIn(
+            'data-tts-text="Say &quot;hello&quot; &amp; &lt;goodbye&gt;"',
+            html,
+        )
+
+        no_tts_html = build_answer_footer_html([{"label": "DOC 1", "url": ""}], "")
+        self.assertIn("answer-source-line", no_tts_html)
+        self.assertNotIn("tts-play-btn", no_tts_html)
+
+        self.assertEqual(build_answer_footer_html([], ""), "")
+
+
 if __name__ == "__main__":
     unittest.main()
