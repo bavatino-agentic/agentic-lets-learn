@@ -143,13 +143,18 @@ streamlit run src/frontend/index.py     # Restart Frontend
 
 That is it. This single command:
 \- Starts the FastAPI backend on <http://localhost:8000>
+
 \- Builds the document index on first run (~30 seconds)
+
 \- Starts the Streamlit UI layer on <http://localhost:8501>
+
 \- Opens your browser automatically
 
 **Note**
 \- First run: ~30 seconds to embed documents and build the index.
+
 \- Every run after: index loads from disk, starts in under 5 seconds.
+
 \- To stop: press Ctrl+C in the terminal.
 
 ---
@@ -353,17 +358,17 @@ The chatbot opens in your browser at <http://localhost:8501>
 
 \- Chat history is saved locally in plaintext in `data/chat_history.sqlite3`, shared by all users of this app instance, and excluded from Git. Use the sidebar to search or reopen a chat; **New chat** starts a separate conversation.
 
-Try these:
+**Try these questions:**
 
-\- How many projects can I have on the free tier?
+\- Hello, how are you?
 
-\- How much does the Pro plan cost?
+\- How do you help me?
 
-\- Does the free tier include Jira integration?
+\- Who are you?
 
-\- Can I recover a deleted task?
+\- Can you speak?
 
-\- What happens if I forget my password?
+\- What features do you have?
 
 *The API docs are also available at* <http://localhost:8000/docs>
 

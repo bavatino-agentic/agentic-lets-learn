@@ -662,13 +662,13 @@ def _render_messages() -> None:
                 ):
                     _render_clarification_options(clarification_options, message_index)
                 empty_source_label = (
-                    "no information"
+                    "no_information"
                     if (
                         bool(metadata)
                         and metadata.get("ok") is False
                         and not clarification_options
                     )
-                    else "_"
+                    else "__"
                 )
                 render_answer_footer(
                     source_items,
