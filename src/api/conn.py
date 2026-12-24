@@ -22,6 +22,7 @@ from src.agent.observability.queries import log_query
 from src.agent.ingestion import ManualUploadStore, extract_dataset_document
 from src.agent.rag_engine import get_engine
 from src.agent.settings import REVIEW_FILE
+from src.api import tts_service
 from src.api.tts_service import clean_markdown, get_tts_provider
 from openai import APIConnectionError, APIStatusError
 from typing import Optional
@@ -136,6 +137,18 @@ async def text_to_speech(req: TTSRequest):
         raise HTTPException(status_code=422, detail="Text contains no speakable content.")
 
     provider = get_tts_provider()
+    cache_path = tts_service.cache_path_for(provider, text, req.voice, req.speed)
+    try:
+        if cache_path.is_file() and cache_path.stat().st_size > 0:
+            tts_service.touch_cache_entry(cache_path)
+            return FileResponse(
+                cache_path,
+                media_type=provider.media_type(),
+                headers={"X-TTS-Cache": "HIT"},
+            )
+    except OSError:
+        pass
+
     audio = None
     try:
         audio = provider.stream(text, req.voice, req.speed)
@@ -151,18 +164,41 @@ async def text_to_speech(req: TTSRequest):
         issue_logger.error("TTS service failed: %s", type(exc).__name__)
         raise HTTPException(status_code=502, detail="The TTS service is unavailable.") from exc
 
+    max_cache_bytes, _ = tts_service.get_cache_limits()
+
     async def stream_audio():
+        buffer = bytearray()
+        cacheable = len(first_chunk) <= max_cache_bytes
+        if cacheable:
+            buffer.extend(first_chunk)
+        completed = False
         try:
             yield first_chunk
             async for chunk in audio:
+                if cacheable:
+                    if len(buffer) + len(chunk) <= max_cache_bytes:
+                        buffer.extend(chunk)
+                    else:
+                        cacheable = False
+                        buffer.clear()
                 yield chunk
+            completed = True
         except (ClientError, EdgeTTSException, asyncio.TimeoutError) as exc:
             issue_logger.error("TTS audio stream failed: %s", type(exc).__name__)
             raise
         finally:
             await audio.aclose()
+            if completed and cacheable and buffer:
+                try:
+                    tts_service.save_cache_bytes(cache_path, bytes(buffer))
+                except OSError:
+                    pass
 
-    return StreamingResponse(stream_audio(), media_type=provider.media_type())
+    return StreamingResponse(
+        stream_audio(),
+        media_type=provider.media_type(),
+        headers={"X-TTS-Cache": "MISS"},
+    )
 
 
 @app.post("/query", response_model=QueryResponse, summary="Ask a question")

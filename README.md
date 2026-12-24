@@ -172,10 +172,7 @@ That is it. This single command:
 
 ### Text-to-speech API
 
-`POST /tts` converts text to streamed MP3 audio using Microsoft Edge TTS and
-requires an internet connection. Text is cleaned of Markdown before synthesis.
-The default voice is `en-US-AriaNeural` at speed `0.9`; `speed` ranges from `0.5` to `2.0`.
-Text is limited to 5,000 characters. For example:
+`POST /tts` converts text to streamed MP3 audio using Microsoft Edge TTS (`EdgeTTSProvider`) and requires an internet connection. It supports **75 languages** across **142 regional locales** and **309 neural voices** (see [text_to_speech.txt](data/dataset/faq/features/text_to_speech.txt) for the full language list). Any supported voice can be passed via the `voice` parameter; the default voice is `en-US-AriaNeural` at speed `0.9` (`speed` ranges from `0.5` to `2.0`). Text is cleaned of Markdown before synthesis and limited to 5,000 characters. For example:
 
 ```powershell
 Invoke-WebRequest -Method Post -Uri http://localhost:8000/tts `
@@ -184,8 +181,9 @@ Invoke-WebRequest -Method Post -Uri http://localhost:8000/tts `
   -OutFile speech.mp3
 ```
 
-The service sends the text to Microsoft. If the provider fails after streaming
-has started, the audio response may be incomplete.
+In the chat UI, each assistant answer includes a compact play button at the bottom-right aligned with the `Source:` line (using the default `en-US-AriaNeural` voice). It speaks only the main answer content (filtering out `Source:` lines, lead-in transitions, and trailing notes/disclaimers), caches up to 20 recent answers client-side for instant replay, and expands while playing or paused into an inline control bar with **Speed** (`0.75x`, `0.9x`, `1x`, `1.25x`, `1.5x`, `1.75x`, `2x`; live pitch-preserved adjustment), **Rewind 10s**, **Forward 10s**, **Stop**, and **Play / Pause / Resume**.
+
+The service sends the text to Microsoft. Completed audio is cached server-side under `data/tts_cache/` for instant replay across refreshes and restarts, with LRU eviction bounded by `TTS_CACHE_MAX_MB` (default `50`) and `TTS_CACHE_MAX_FILES` (default `200`). If the provider fails after streaming has started, the audio response may be incomplete and is not cached. A `LocalTTSProvider` placeholder (`TTS_BACKEND=local`) is reserved for future offline engines (such as Kokoro-82M or Piper) and currently returns HTTP `503`.
 
 ### Manual OCR dataset uploads
 
@@ -353,6 +351,7 @@ The chatbot opens in your browser at <http://localhost:8501>
 \- Type any question in the chat box
 \- Answers are grounded in the support documents
 \- Each answer shows the source document and confidence level
+\- Each assistant answer includes an inline text-to-speech player (**Play/Pause**, **Stop**, **Rewind/Forward 10s**, and live speed control starting at `0.9x`)
 \- Suggested questions appear on the home screen
 \- Chat history is saved locally in plaintext in `data/chat_history.sqlite3`, shared by all users of this app instance, and excluded from Git. Use the sidebar to search or reopen a chat; **New chat** starts a separate conversation.
 
