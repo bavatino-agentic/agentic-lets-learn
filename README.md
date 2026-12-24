@@ -247,18 +247,25 @@ flowchart LR
 | Manual OCR upload, approval, and audit | `src/agent/ingestion/` |
 
 \- Conversational edge cases are configured in `data/dataset/system/edge_cases.json`. Each category supports exact `phrases`, regular-expression `patterns`, a default `answer`, and optional per-phrase `answers`.
+
 \- The file is reloaded automatically when it changes, so greetings, farewells, gratitude, motivation, disappointment, noise, and off-topic responses can be updated without changing Python code.
-\- AI policy enforcement is configured separately in `data/dataset/system/policies.json` and executed by `src/agent/gateway/input_guard.py`.
-Provider access for RAG generation and background learning is centralized in `src/agent/gateway/client.py`.
+
+\- AI policy enforcement is configured separately in `data/dataset/system/policies.json` and executed by `src/agent/gateway/input_guard.py`. Provider access for RAG generation and background learning is centralized in `src/agent/gateway/client.py`.
+
 \- Unmatched user input is evaluated asynchronously for possible new policy patterns. Proposals are stored in `data/policy_proposals.jsonl` without the raw question, independently judged, and applied only when confidence is at least `0.95`.
+
 \- When a question has no relevant documentation, the LLM also classifies it in a background thread. Candidate conversational edge cases are deduplicated into `data/edge_case_proposals.jsonl`.
-\- A separate model-as-judge prompt validates the category, phrase fidelity, response safety, and absence of factual or account intent.
-Proposals judged valid with confidence of at least `0.90` are marked `approved: true`; the next query adds them to `data/dataset/system/edge_cases.json`.
-Judge reason and confidence remain in the queue for audit. Rejected proposals retain `approved: false`.
+
+\- A separate model-as-judge prompt validates the category, phrase fidelity, response safety, and absence of factual or account intent.Proposals judged valid with confidence of at least `0.90` are marked `approved: true`; the next query adds them to `data/dataset/system/edge_cases.json`. Judge reason and confidence remain in the queue for audit. Rejected proposals retain `approved: false`.
+
 \- Users can explicitly suggest a conversational edge case with `Learn it: <phrase> => <answer>`. The answer is optional; if omitted, the model proposes one. The phrase is independently judged and applied to `edge_cases.json` immediately only after approval.
+
 \- Low-confidence, non-noise questions are automatically deduplicated into `data/review_queue.jsonl`.
+
 \- A maintainer can record trusted human review decisions with `save_feedback()` in `src/agent/feedback/review.py`.
+
 \- Reviewed edits are stored in `data/feedback.jsonl` and exported into `data/dataset/system/product/reviewed_answers.txt`.
+
 \- The next query detects the change and refreshes the vector index, so approved corrections become retrievable without restarting the application.
 
 ### Execution Instructions (Step-by-step)
