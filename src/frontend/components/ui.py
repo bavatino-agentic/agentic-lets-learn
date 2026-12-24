@@ -51,12 +51,43 @@ def show_api_error(response, fallback: str) -> None:
     st.error(detail or fallback)
 
 
+def _initial_theme() -> str:
+    """Return the persisted theme from the request cookie, defaulting to light."""
+    try:
+        return (
+            "dark"
+            if st.context.cookies.get("bavatino-theme") == "dark"
+            else "light"
+        )
+    except Exception:
+        return "light"
+
+
+def _load_stylesheet(initial_theme: str) -> str:
+    """Load chatbot.css with dark-mode pre-hydration selectors when dark is active."""
+    css = (FRONTEND_DIR / "styles" / "chatbot.css").read_text(encoding="utf-8")
+    if initial_theme == "dark":
+        css = css.replace(
+            ':root[data-theme="dark"]',
+            ':root[data-theme="dark"], :root:not([data-theme])',
+        ).replace(
+            'body[data-theme="dark"]',
+            'body[data-theme="dark"], body:not([data-theme])',
+        )
+    return css
+
+
 def configure_page() -> None:
     st.set_page_config(
         page_title="Bavatino - Let's Learn",
         page_icon=FRONTEND_DIR / "assets" / "favicon_io" / "favicon-32x32.png",
         layout="wide",
         initial_sidebar_state="auto",
+    )
+    initial_theme = _initial_theme()
+    st.markdown(
+        f"<style>{_load_stylesheet(initial_theme)}</style>",
+        unsafe_allow_html=True,
     )
     favicon_path = FRONTEND_DIR / "assets" / "favicon_io" / "favicon-32x32.png"
     favicon_data_uri = load_png_data_uri(str(favicon_path))
@@ -69,6 +100,7 @@ def configure_page() -> None:
                 ? 'dark' : 'light';
             parentWin.document.documentElement.dataset.theme = theme;
             if (parentWin.document.body) parentWin.document.body.dataset.theme = theme;
+            parentWin.document.cookie = `bavatino-theme=${{theme}}; path=/; max-age=31536000; SameSite=Lax`;
             const favicon = parentWin.document.getElementById('bavatino-favicon')
                 || parentWin.document.createElement('link');
             favicon.id = 'bavatino-favicon';
@@ -87,11 +119,6 @@ def configure_page() -> None:
         </script>
         """,
         height=0,
-    )
-    css_path = FRONTEND_DIR / "styles" / "chatbot.css"
-    st.markdown(
-        f"<style>{css_path.read_text(encoding='utf-8')}</style>",
-        unsafe_allow_html=True,
     )
 
 
@@ -128,6 +155,7 @@ def render_browser_bridge() -> None:
                 doc.documentElement.dataset.theme = theme;
                 doc.body.dataset.theme = theme;
                 parentWin.localStorage.setItem('bavatino-theme', theme);
+                doc.cookie = `bavatino-theme=${theme}; path=/; max-age=31536000; SameSite=Lax`;
                 syncThemeControl();
             }
             const savedTheme = doc.documentElement.dataset.theme
@@ -147,6 +175,7 @@ def render_browser_bridge() -> None:
                 event.preventDefault();
                 event.stopPropagation();
                 event.stopImmediatePropagation();
+                doc.body.dataset.themeReady = 'true';
                 applyTheme(doc.documentElement.dataset.theme === 'dark'
                     ? 'light' : 'dark');
             };

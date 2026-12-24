@@ -102,6 +102,15 @@ body,
 [data-testid="stBottom"] > div {
     background: var(--canvas) !important;
     color: var(--text) !important;
+}
+
+body[data-theme-ready="true"],
+body[data-theme-ready="true"] [data-testid="stAppViewContainer"],
+body[data-theme-ready="true"] .stMain,
+body[data-theme-ready="true"] [data-testid="stAppScrollToBottomContainer"],
+body[data-theme-ready="true"] [data-testid="stMainBlockContainer"],
+body[data-theme-ready="true"] [data-testid="stBottom"],
+body[data-theme-ready="true"] [data-testid="stBottom"] > div {
     transition: background-color 180ms ease, color 180ms ease;
 }
 
