@@ -330,10 +330,10 @@ def _load_stylesheet(initial_theme: str) -> str:
     if initial_theme == "dark":
         css = css.replace(
             ':root[data-theme="dark"]',
-            ':root[data-theme="dark"], :root:not([data-theme])',
+            ':is(:root[data-theme="dark"], :root:not([data-theme]))',
         ).replace(
             'body[data-theme="dark"]',
-            'body[data-theme="dark"], body:not([data-theme])',
+            ':is(body[data-theme="dark"], body:not([data-theme]))',
         )
     return css
 
