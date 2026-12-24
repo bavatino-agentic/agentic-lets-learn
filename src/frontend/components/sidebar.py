@@ -21,8 +21,8 @@ def render_sidebar() -> None:
             unsafe_allow_html=True,
         )
         search = st.text_input(
-            "Find a history",
-            placeholder="Find a history",
+            "Find a conversation",
+            placeholder="Find a conversation",
             label_visibility="collapsed",
         )
         chats = history_call(chat_history.list_chats)
