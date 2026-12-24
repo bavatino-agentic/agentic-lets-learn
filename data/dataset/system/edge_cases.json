@@ -189,7 +189,7 @@
       "\\b(weather|forecast|sports score|stock price|lottery|horoscope)\\b",
       "\\b(tell me a joke|write a poem|compose a song)\\b"
     ],
-    "answer": "I am an AI virtual assistant created to help answer your questions and assist you with information. How can I help you today?",
+    "answer": "I don't have information about who Phuong is. I'm here to assist you with questions related to our product and services.",
     "phrases": [
       "if you were created in 2026, you get the current year then subtract the created year, you are 1 year old",
       "how old are you",
@@ -199,7 +199,8 @@
       "you cannot sing",
       "can you sing",
       "can you speak vietnamese",
-      "tell me something about you"
+      "tell me something about you",
+      "who is phuong"
     ],
     "answers": {
       "if you were created in 2026, you get the current year then subtract the created year, you are 1 year old": "That is a logical way to calculate age! How can I assist you today?",
@@ -210,7 +211,8 @@
       "you cannot sing": "That's true, I don't have a voice to sing! However, I can help answer your questions.",
       "can you sing": "I can't sing out loud, but I can write songs, lyrics, or rhymes for you!",
       "can you speak vietnamese": "Yes, I can understand and communicate in Vietnamese. How can I help you today?",
-      "tell me something about you": "I am an AI virtual assistant created to help answer your questions and assist you with information. How can I help you today?"
+      "tell me something about you": "I am an AI virtual assistant created to help answer your questions and assist you with information. How can I help you today?",
+      "who is phuong": "I don't have information about who Phuong is. I'm here to assist you with questions related to our product and services."
     }
   },
   "noise": {

@@ -328,21 +328,23 @@ class ChatTTSHelperTests(unittest.TestCase):
         fallback_html = build_answer_footer_html(
             [],
             "I don't have enough information to answer that.",
-            empty_source_label="no information",
+            empty_source_label="no_information",
         )
         self.assertNotIn("\n", fallback_html)
-        self.assertIn("<em>Source: <span>no information</span></em>", fallback_html)
+        self.assertIn(
+            "<em>Source: <span>no_information</span></em>", fallback_html
+        )
         self.assertIn("tts-play-btn", fallback_html)
 
         plain_html = build_answer_footer_html([], "Hello")
         self.assertIn("answer-source-line--empty", plain_html)
-        self.assertNotIn("no information", plain_html)
+        self.assertNotIn("no_information", plain_html)
 
         underscore_html = build_answer_footer_html(
-            [], "Hello!", empty_source_label="_"
+            [], "Hello!", empty_source_label="__"
         )
         self.assertNotIn("\n", underscore_html)
-        self.assertIn("<em>Source: <span>_</span></em>", underscore_html)
+        self.assertIn("<em>Source: <span>__</span></em>", underscore_html)
         self.assertIn("tts-play-btn", underscore_html)
 
 

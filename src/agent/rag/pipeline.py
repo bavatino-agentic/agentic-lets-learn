@@ -134,9 +134,9 @@ class RAGPipeline:
             ).start()
             return {
                 "answer": (
-                    "I don't have enough information in the knowledge base"
-                    "to answer that. Try rephrasing your question, "
-                    "adding more detail."
+                    "I don't have enough information in the knowledge base "
+                    "to answer that. Try rephrasing your question "
+                    "or adding more detail."
                 ),
                 "sources": [],
                 "ok": False,

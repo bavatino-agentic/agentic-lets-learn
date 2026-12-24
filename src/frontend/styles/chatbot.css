@@ -1203,12 +1203,13 @@ body[data-theme="dark"] .brand-logo-dark {
     justify-content: center;
     width: 100%;
     height: 46px;
-    border: 0;
+    border: 1px solid rgba(124, 58, 237, 0.22);
     border-radius: 11px;
-    background: var(--sidebar-control);
-    color: var(--on-accent);
-    box-shadow: 0 8px 20px rgba(44, 13, 101, 0.14);
+    background: var(--brand-purple-soft);
+    color: var(--brand-deep);
+    box-shadow: var(--shadow-sm);
     font-weight: 600;
+    transition: background 160ms ease, border-color 160ms ease, color 160ms ease;
 }
 
 [data-testid="stSidebar"] .st-key-new_chat button [data-testid="stMarkdownContainer"] p {
@@ -1230,8 +1231,14 @@ body[data-theme="dark"] .brand-logo-dark {
 }
 
 [data-testid="stSidebar"] .st-key-new_chat button:hover {
-    background: var(--sidebar-control-hover);
-    color: var(--on-accent);
+    border-color: var(--brand-purple);
+    background: rgba(124, 58, 237, 0.18);
+    color: var(--brand-purple-hover);
+}
+
+[data-testid="stSidebar"] .st-key-new_chat button:focus-visible {
+    outline: 2px solid var(--brand-cyan);
+    outline-offset: 2px;
 }
 
 .sidebar-copyright {
@@ -2523,8 +2530,20 @@ body[data-theme="dark"] [data-testid="stChatInput"] textarea::placeholder {
     color: var(--dark-placeholder);
 }
 
-body[data-theme="dark"] [data-testid="stSidebar"] .st-key-new_chat button,
+body[data-theme="dark"] [data-testid="stSidebar"] .st-key-new_chat button {
+    border-color: var(--dark-border);
+    background: var(--brand-purple-soft);
+    color: var(--text);
+    box-shadow: none;
+}
+
 body[data-theme="dark"] [data-testid="stSidebar"] .st-key-new_chat button * {
+    color: inherit;
+}
+
+body[data-theme="dark"] [data-testid="stSidebar"] .st-key-new_chat button:hover {
+    border-color: var(--brand-purple);
+    background: var(--dark-surface-hover);
     color: var(--on-accent);
 }
 
@@ -2927,6 +2946,7 @@ body[data-theme="dark"] [data-testid="stSidebar"] .st-key-new_chat button * {
     [class*="st-key-sug_"] button,
     [class*="st-key-sug_"] button::before,
     [class*="st-key-sug_"] p,
+    [data-testid="stSidebar"] .st-key-new_chat button,
     [data-testid="stChatInput"] button,
     .tts-play-btn,
     .tts-rewind-btn,
