@@ -120,6 +120,113 @@ body {
     overflow-y: hidden;
 }
 
+/* Refresh-only AI workspace splash with animated circuit lines */
+html::before,
+html::after {
+    content: "";
+    position: fixed;
+    pointer-events: none;
+    transition: opacity 240ms ease, visibility 240ms ease;
+}
+
+html::before {
+    inset: 0;
+    z-index: 999998;
+    background:
+        var(--splash-scene) no-repeat center / min(720px, 94vw) auto,
+        linear-gradient(to right, var(--splash-grid) 1px, transparent 1px) 0 0 / 36px 36px,
+        linear-gradient(to bottom, var(--splash-grid) 1px, transparent 1px) 0 0 / 36px 36px,
+        var(--canvas);
+    animation: bavatino-splash-fallback 300ms ease 1.4s forwards;
+}
+
+html::after {
+    inset: 0;
+    z-index: 999999;
+    width: min(260px, 46vw);
+    height: 88px;
+    margin: auto;
+    background: linear-gradient(
+        135deg,
+        #A855F7 0%,
+        var(--brand-purple) 35%,
+        #3B82F6 68%,
+        var(--brand-cyan) 100%
+    );
+    -webkit-mask-image: var(--splash-logo);
+    -webkit-mask-repeat: no-repeat;
+    -webkit-mask-position: center;
+    -webkit-mask-size: contain;
+    mask-image: var(--splash-logo);
+    mask-repeat: no-repeat;
+    mask-position: center;
+    mask-size: contain;
+    animation:
+        bavatino-logo-pulse 1.2s ease-in-out infinite,
+        bavatino-splash-fallback 300ms ease 1.4s forwards;
+}
+
+html[data-bavatino-ready="true"]::before,
+html[data-bavatino-ready="true"]::after {
+    opacity: 0;
+    visibility: hidden;
+    animation: none;
+}
+
+html:not([data-bavatino-ready="true"]) [data-testid="stHeader"],
+html:not([data-bavatino-ready="true"]) [data-testid="stToolbar"],
+html:not([data-bavatino-ready="true"]) [data-testid="stStatusWidget"],
+html:not([data-bavatino-ready="true"]) .st-key-theme_toggle_toolbar,
+html:not([data-bavatino-ready="true"]) [data-testid="stBottom"],
+html:not([data-bavatino-ready="true"]) [data-testid="stSidebar"],
+html:not([data-bavatino-ready="true"]) [data-testid="stSidebarCollapsedControl"],
+html:not([data-bavatino-ready="true"]) [data-testid="stExpandSidebarButton"] {
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+    animation: bavatino-reveal-fallback 1ms linear 1.4s forwards;
+}
+
+html[data-bavatino-ready="true"] [data-testid="stHeader"],
+html[data-bavatino-ready="true"] [data-testid="stToolbar"],
+html[data-bavatino-ready="true"] [data-testid="stStatusWidget"],
+html[data-bavatino-ready="true"] .st-key-theme_toggle_toolbar,
+html[data-bavatino-ready="true"] [data-testid="stBottom"],
+html[data-bavatino-ready="true"] [data-testid="stSidebar"],
+html[data-bavatino-ready="true"] [data-testid="stSidebarCollapsedControl"],
+html[data-bavatino-ready="true"] [data-testid="stExpandSidebarButton"] {
+    transition: opacity 220ms ease, visibility 220ms ease;
+}
+
+@keyframes bavatino-logo-pulse {
+    0%,
+    100% {
+        opacity: 0.78;
+        transform: scale(0.97);
+        filter: drop-shadow(0 0 12px rgba(124, 58, 237, 0.25));
+    }
+    50% {
+        opacity: 1;
+        transform: scale(1.04);
+        filter: drop-shadow(0 0 24px rgba(56, 189, 248, 0.45));
+    }
+}
+
+@keyframes bavatino-splash-fallback {
+    to {
+        opacity: 0;
+        visibility: hidden;
+    }
+}
+
+@keyframes bavatino-reveal-fallback {
+    to {
+        opacity: 1;
+        visibility: visible;
+        pointer-events: auto;
+    }
+}
+
 [data-testid="stAppViewContainer"] {
     height: 100dvh;
     overflow: hidden;
@@ -2215,11 +2322,14 @@ body[data-theme="dark"] [data-testid="stSidebar"] .st-key-new_chat button * {
 }
 
 @media (prefers-reduced-motion: reduce) {
+    html::before,
+    html::after,
     [class*="st-key-sug_"] button,
     [class*="st-key-sug_"] button::before,
     [class*="st-key-sug_"] p,
     [data-testid="stChatInput"] button {
         transition: none;
+        animation: none;
     }
 
 }
