@@ -891,6 +891,67 @@ def render_browser_bridge() -> None:
             doc.body.addEventListener(
                 'click', parentWin.__bavatinoTtsClickHandler, true
             );
+            function fillChatInput(text) {
+                const textarea = doc.querySelector(
+                    '[data-testid="stChatInputTextArea"], '
+                    + '[data-testid="stChatInput"] textarea'
+                );
+                if (!textarea || textarea.disabled) return false;
+                const descriptor = parentWin.HTMLTextAreaElement
+                    && Object.getOwnPropertyDescriptor(
+                        parentWin.HTMLTextAreaElement.prototype,
+                        'value'
+                    );
+                if (descriptor && typeof descriptor.set === 'function') {
+                    descriptor.set.call(textarea, text);
+                } else {
+                    textarea.value = text;
+                }
+                if (
+                    textarea._valueTracker
+                    && typeof textarea._valueTracker.setValue === 'function'
+                ) {
+                    textarea._valueTracker.setValue(text === '' ? ' ' : '');
+                }
+                textarea.dispatchEvent(
+                    new parentWin.Event('input', { bubbles: true })
+                );
+                textarea.dispatchEvent(
+                    new parentWin.Event('change', { bubbles: true })
+                );
+                textarea.focus();
+                try {
+                    textarea.setSelectionRange(text.length, text.length);
+                } catch (_err) {}
+                return true;
+            }
+            if (parentWin.__bavatinoReuseClickHandler) {
+                doc.body.removeEventListener(
+                    'click', parentWin.__bavatinoReuseClickHandler, true
+                );
+            }
+            parentWin.__bavatinoReuseClickHandler = (event) => {
+                const button = event.target.closest?.('.user-reuse-btn');
+                if (!button) return;
+                const question = button.dataset.reuseQuestion || '';
+                if (!question.trim()) return;
+                event.preventDefault();
+                event.stopPropagation();
+                fillChatInput(question);
+                parentWin.navigator?.clipboard?.writeText?.(question)
+                    ?.catch?.(() => {});
+                button.dataset.reuseState = 'copied';
+                if (button.__reuseTimer) {
+                    parentWin.clearTimeout(button.__reuseTimer);
+                }
+                button.__reuseTimer = parentWin.setTimeout(() => {
+                    delete button.dataset.reuseState;
+                    button.__reuseTimer = null;
+                }, 1100);
+            };
+            doc.body.addEventListener(
+                'click', parentWin.__bavatinoReuseClickHandler, true
+            );
             function positionWelcome() {
                 if (!doc.querySelector('.main-header')) return;
                 const main = doc.querySelector('.stMain');
