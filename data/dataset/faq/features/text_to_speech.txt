@@ -1,0 +1,47 @@
+# Let's Learn — Text-to-Speech (Voice Playback)
+
+Bavatino includes built-in Text-to-Speech (TTS) powered by Microsoft Edge Neural Voices (`EdgeTTSProvider` via `edge-tts`) so users can listen to assistant answers directly inside the chat interface or through the `POST /tts` API.
+
+## Chat Voice Playback Controls
+
+- **Inline play button:** Each assistant answer displays a compact play button at the bottom-right, aligned with the `Source:` line above the confidence divider.
+- **Active control bar:** While audio is playing or paused, the button expands into an inline control pill with five controls:
+  - **Voice speed (`0.75x`–`2x`):** Cycles through `0.75x`, `0.9x`, `1x`, `1.25x`, `1.5x`, `1.75x`, and `2x` with live, pitch-preserved speed adjustment (no re-fetching required). Default speed is **`0.9x`**. Your selected speed is saved in the browser.
+  - **Rewind 10 seconds:** Jumps playback backward by 10 seconds (clamped to `0:00`).
+  - **Forward 10 seconds:** Jumps playback forward by 10 seconds (clamped to the end of the audio).
+  - **Stop:** Stops playback immediately and collapses the control bar back to the idle play button.
+  - **Play / Pause / Resume:** Pauses active playback and resumes from the same position.
+- **Instant replay cache:** The browser caches up to 20 recently synthesized answers so replaying an answer starts immediately without calling the backend again.
+- **Conversation isolation:** Switching chats or starting a new chat automatically stops any active audio playback and cancels pending synthesis requests.
+
+## Main-Content Speech Filtering
+
+To keep listening focused and natural, Bavatino cleans each answer before sending it to the TTS service:
+
+- Excludes `Source:` citation lines and confidence metadata.
+- Excludes introductory transition, lead-in, and assumption-framing sentences (for example, lines like `"Key points to remember... include:"`, `"Here is the passage for..."`, or `"Assuming..."`) when followed by the main answer content.
+- Excludes trailing filler, closing prompts, and disclaimer paragraphs (for example, `"Note:..."`, `"Assumptions:..."`, or `"Let me know if you need anything else."`).
+- Strips Markdown formatting (`#`, `*`, `` ` ``, `_`, `~`, `>`, `|`), unwraps Markdown links to their readable labels, unescapes currency symbols (`\$` to `$`), and replaces fenced code blocks with `"Code block omitted."`.
+- Adds natural pauses between bullet points and list sections while preserving nested item labels.
+- Limits spoken input to **5,000 characters** per request; longer answers are truncated cleanly at a sentence or word boundary.
+
+## Supported Languages and Voices
+
+The implemented Microsoft Edge Neural TTS service supports **75 languages** across **142 regional locales** and **309 neural voices** (verified from the live `edge-tts` voice catalog).
+
+The **75 supported languages** are:
+
+Afrikaans, Albanian, Amharic, Arabic, Azerbaijani, Bengali (Bangla), Bosnian, Bulgarian, Burmese, Catalan, Chinese, Croatian, Czech, Danish, Dutch, English, Estonian, Filipino, Finnish, French, Galician, Georgian, German, Greek, Gujarati, Hebrew, Hindi, Hungarian, Icelandic, Indonesian, Inuktitut, Irish, Italian, Japanese, Javanese, Kannada, Kazakh, Khmer, Korean, Lao, Latvian, Lithuanian, Macedonian, Malay, Malayalam, Maltese, Marathi, Mongolian, Nepali, Norwegian, Pashto, Persian, Polish, Portuguese, Romanian, Russian, Serbian, Sinhala, Slovak, Slovenian, Somali, Spanish, Sundanese, Swahili, Swedish, Tamil, Telugu, Thai, Turkish, Ukrainian, Urdu, Uzbek, Vietnamese, Welsh, and Zulu.
+
+Multiple regional accents and dialects are available for major languages (for example, 14 English locales, 22 Spanish locales, 16 Arabic locales, 5 Chinese locales/dialects, 4 French locales, 4 Tamil locales, 3 German locales, and 2 Portuguese locales).
+
+- **Default voice:** `en-US-AriaNeural` (US English).
+- **Example neural voice IDs:** `en-US-AriaNeural`, `en-US-GuyNeural`, `vi-VN-HoaiMyNeural`, `fr-FR-DeniseNeural`, `ja-JP-NanamiNeural`, `es-ES-ElviraNeural`, `de-DE-KatjaNeural`, `zh-CN-XiaoxiaoNeural`, and `ko-KR-SunHiNeural`.
+- **Voice selection:** The `POST /tts` API accepts any of the 309 supported neural voices via the `voice` parameter. The chat UI currently uses the default `en-US-AriaNeural` voice.
+
+## TTS Service & Technical Requirements
+
+- **API endpoint:** `POST /tts` accepts JSON `{ "text": "...", "voice": "en-US-AriaNeural", "speed": 0.9 }` and streams `audio/mpeg` (MP3).
+- **Speed range:** `0.5` to `2.0` (default **`0.9`**). Requests outside this range or with no speakable text return HTTP `422`.
+- **Internet requirement:** `EdgeTTSProvider` calls Microsoft's Edge TTS service and requires an active internet connection. Text sent to `/tts` is processed by Microsoft to synthesize speech.
+- **Local backend placeholder:** The service architecture includes a `LocalTTSProvider` placeholder (`TTS_BACKEND=local`) reserved for future offline engines such as Kokoro-82M or Piper. It is not yet implemented and currently returns HTTP `503`.
