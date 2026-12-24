@@ -551,7 +551,9 @@ body:has(.st-key-knowledge_upload_drawer) .st-key-open_upload_popup {
 }
 
 .st-key-knowledge_upload_drawer [data-testid="stFileUploaderDropzone"] {
-   background: var(--canvas);
+    background: var(--canvas);
+    flex-wrap: wrap;
+    gap: 8px;
 }
 
 .st-key-knowledge_upload_drawer [data-testid="stProgress"] > div > div > div > div {
@@ -559,10 +561,14 @@ body:has(.st-key-knowledge_upload_drawer) .st-key-open_upload_popup {
 }
 
 .st-key-knowledge_upload_drawer [data-testid="stFileUploaderDropzone"] small,
-.st-key-knowledge_upload_drawer [data-testid="stFileUploaderDropzoneInstructions"] {
-    font-size: 0.5rem !important;
-    opacity: 0.5;
-    line-height: 1.35;
+.st-key-knowledge_upload_drawer [data-testid="stFileUploaderDropzoneInstructions"],
+.st-key-knowledge_upload_drawer [data-testid="stFileUploaderDropzoneInstructions"] * {
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    font-size: 0.75rem !important;
+    opacity: 0.85;
+    line-height: 1.4;
 }
 
 .st-key-knowledge_upload_drawer [data-testid="stJson"] {
