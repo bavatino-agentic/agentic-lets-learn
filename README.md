@@ -174,13 +174,13 @@ That is it. This single command:
 
 `POST /tts` converts text to streamed MP3 audio using Microsoft Edge TTS and
 requires an internet connection. Text is cleaned of Markdown before synthesis.
-The default voice is `en-US-AriaNeural`; `speed` ranges from `0.5` to `2.0`.
+The default voice is `en-US-AriaNeural` at speed `0.9`; `speed` ranges from `0.5` to `2.0`.
 Text is limited to 5,000 characters. For example:
 
 ```powershell
 Invoke-WebRequest -Method Post -Uri http://localhost:8000/tts `
   -ContentType 'application/json' `
-  -Body '{"text":"Hello from Bavatino","voice":"en-US-AriaNeural","speed":1.0}' `
+  -Body '{"text":"Hello from Bavatino","voice":"en-US-AriaNeural","speed":0.9}' `
   -OutFile speech.mp3
 ```
 
