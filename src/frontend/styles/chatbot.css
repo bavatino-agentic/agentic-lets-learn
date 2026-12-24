@@ -1505,6 +1505,11 @@ body[data-theme="dark"] [class*="st-key-clarify_"] button:hover {
 }
 
 /* Composer */
+[data-testid="stBottom"] > div,
+[data-testid="stBottomBlockContainer"] {
+    padding-bottom: 12px !important;
+}
+
 [data-testid="stChatInput"] {
     width: 100%;
     max-width: 760px;
@@ -2250,7 +2255,7 @@ body[data-theme="dark"] [data-testid="stSidebar"] .st-key-new_chat button * {
     [data-testid="stChatInput"] {
         position: fixed;
         right: auto;
-        bottom: 34px;
+        bottom: 24px;
         left: 50%;
         width: calc(100vw - 40px);
         max-width: none;
