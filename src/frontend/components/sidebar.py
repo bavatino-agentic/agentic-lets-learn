@@ -101,5 +101,4 @@ def render_sidebar() -> None:
         st.button(
             "◐",
             key="toggle_theme",
-            help="Switch theme",
         )

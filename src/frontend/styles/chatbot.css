@@ -191,6 +191,7 @@ html:not([data-bavatino-ready="true"]) [data-testid="stHeader"],
 html:not([data-bavatino-ready="true"]) [data-testid="stToolbar"],
 html:not([data-bavatino-ready="true"]) [data-testid="stStatusWidget"],
 html:not([data-bavatino-ready="true"]) .st-key-theme_toggle_toolbar,
+html:not([data-bavatino-ready="true"]) .st-key-open_upload_popup,
 html:not([data-bavatino-ready="true"]) [data-testid="stBottom"],
 html:not([data-bavatino-ready="true"]) [data-testid="stSidebar"],
 html:not([data-bavatino-ready="true"]) [data-testid="stSidebarCollapsedControl"],
@@ -205,6 +206,7 @@ html[data-bavatino-ready="true"] [data-testid="stHeader"],
 html[data-bavatino-ready="true"] [data-testid="stToolbar"],
 html[data-bavatino-ready="true"] [data-testid="stStatusWidget"],
 html[data-bavatino-ready="true"] .st-key-theme_toggle_toolbar,
+html[data-bavatino-ready="true"] .st-key-open_upload_popup,
 html[data-bavatino-ready="true"] [data-testid="stBottom"],
 html[data-bavatino-ready="true"] [data-testid="stSidebar"],
 html[data-bavatino-ready="true"] [data-testid="stSidebarCollapsedControl"],
@@ -410,11 +412,13 @@ body:has([data-testid="stSidebar"][aria-expanded="false"]) [data-testid="stStatu
     position: fixed !important;
     top: 17px !important;
     left: auto !important;
-    width: 34px !important;
-    height: 34px !important;
-    margin: 0 !important;
+    box-sizing: border-box !important;
+    width: 42px !important;
+    height: 42px !important;
+    margin: -4px !important;
+    padding: 4px !important;
     display: block !important;
-    overflow: visible !important;
+    overflow: hidden !important;
     opacity: 1 !important;
     visibility: visible !important;
     z-index: 2100 !important;
@@ -431,11 +435,21 @@ body:has([data-testid="stSidebar"][aria-expanded="false"]) [data-testid="stStatu
 
 .st-key-theme_toggle_toolbar > div,
 .st-key-open_upload_popup > div {
-    width: auto !important;
+    width: 34px !important;
+    max-width: 34px !important;
     height: 34px !important;
+    max-height: 34px !important;
     display: flex !important;
+    overflow: hidden !important;
     opacity: 1 !important;
     visibility: visible !important;
+}
+
+.st-key-theme_toggle_toolbar [data-testid="stSkeleton"],
+.st-key-theme_toggle_toolbar [data-testid="stTooltipContent"],
+.st-key-open_upload_popup [data-testid="stSkeleton"],
+.st-key-open_upload_popup [data-testid="stTooltipContent"] {
+    display: none !important;
 }
 
 .st-key-theme_toggle_toolbar button,

@@ -461,12 +461,26 @@ def render_browser_bridge() -> None:
             }
             function syncThemeControl() {
                 const dark = doc.documentElement.dataset.theme === 'dark';
+                const themeLabel = dark
+                    ? 'Switch to light mode' : 'Switch to dark mode';
                 doc.querySelectorAll('.st-key-theme_toggle_toolbar button').forEach(button => {
-                    button.setAttribute('aria-label', dark
-                        ? 'Switch to light mode' : 'Switch to dark mode');
+                    if (button.getAttribute('aria-label') !== themeLabel) {
+                        button.setAttribute('aria-label', themeLabel);
+                    }
+                    if (button.getAttribute('title') !== themeLabel) {
+                        button.setAttribute('title', themeLabel);
+                    }
                     const icon = button.querySelector('[data-testid="stIconMaterial"]');
                     const name = dark ? 'light_mode' : 'dark_mode';
                     if (icon && icon.textContent !== name) icon.textContent = name;
+                });
+                doc.querySelectorAll('.st-key-open_upload_popup button').forEach(button => {
+                    if (button.getAttribute('aria-label') !== 'Upload documents') {
+                        button.setAttribute('aria-label', 'Upload documents');
+                    }
+                    if (button.getAttribute('title') !== 'Upload documents') {
+                        button.setAttribute('title', 'Upload documents');
+                    }
                 });
             }
             function applyTheme(theme) {
