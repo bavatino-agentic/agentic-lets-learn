@@ -21,7 +21,7 @@ from src.agent.feedback.review import queue_for_review
 from src.agent.observability.queries import log_query
 from src.agent.ingestion import ManualUploadStore, extract_dataset_document
 from src.agent.rag_engine import get_engine
-from src.agent.settings import REVIEW_FILE
+from src.agent.settings import PROMPT_VERSION, REVIEW_FILE
 from src.api import tts_service
 from src.api.tts_service import clean_markdown, get_tts_provider
 from openai import APIConnectionError, APIStatusError
@@ -250,7 +250,7 @@ def health():
         "status":        "ok",
         "model":         engine.model,
         "chunks_indexed":len(engine.chunks),
-        "prompt_version":"v1",
+        "prompt_version": PROMPT_VERSION,
     }
 
 

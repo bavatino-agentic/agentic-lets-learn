@@ -24,9 +24,9 @@ lets-learn/
 │   │   └── record/                     <- Approved manual uploads
 │   │       └── <category>/<original-name>.txt
 │   ├── prompts/
-│   │   └── v1/
-│   │       ├── system.txt
-│   │       └── user_template.txt
+│   │   ├── lets-learn/
+│   │   ├── system.txt
+│   │   └── user_template.txt
 │   ├── index_store/                    <- auto-created, stores the built index
 │   └── tts_cache/                      <- auto-created TTS cache directory
 ├── src/
@@ -395,7 +395,7 @@ The application accepts any OpenAI-compatible API through these variables:
 | Uploaded documents | Use the Knowledge Uploads flow; approved files are stored under `data/dataset/record/<category>/` |
 | Chunk size | CHUNK_SIZE in src/agent/settings.py (300 for short support documents, 600 for longer docs) |
 | Product name | product_name= in src/agent/rag/pipeline.py query() method |
-| Persona + rules | Edit data/prompts/v1/system.txt |
+| Persona + rules | Edit data/prompts/system.txt |
 | Collection name | COLLECTION_NAME in src/agent/settings.py |
 
 After changing documents: delete the data/index_store/chroma_db folder.
