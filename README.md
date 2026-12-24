@@ -187,9 +187,7 @@ The service sends the text to Microsoft. Completed audio is cached server-side u
 
 ### Manual OCR dataset uploads
 
-The Streamlit **Knowledge Uploads** panel, available from the chat composer,
-supports PNG, JPEG, PDF, TXT, CSV, and Markdown files. The configured
-Gemini-compatible vision model:
+The Streamlit **Knowledge Uploads** panel, available from the chat composer, supports PNG, JPEG, PDF, TXT, CSV, and Markdown files. The configured Gemini-compatible vision model:
 
 1.OCRs the upload and extracts a fixed document schema.
 
@@ -199,25 +197,15 @@ Gemini-compatible vision model:
 
 4.Requires an HR reviewer to approve or reject the staged extraction.
 
-5.Writes approved content as section-aware text into
-   `data/dataset/record/<category>/<original-name>.txt` and refreshes ChromaDB,
-   BGE embeddings, BM25, and reranking. The original uploaded extension is
-   replaced with `.txt`; the filename stem and category are preserved.
+5.Writes approved content as section-aware text into `data/dataset/record/<category>/<original-name>.txt` and refreshes ChromaDB, BGE embeddings, BM25, and reranking. The original uploaded extension is replaced with `.txt`; the filename stem and category are preserved.
 
-6.Persists approval events in `data/upload_audit.jsonl` and
-   `data/manual_uploads.sqlite3`.
+6.Persists approval events in `data/upload_audit.jsonl` and `data/manual_uploads.sqlite3`.
 
-Built-in knowledge belongs under `data/dataset/system/<category>/`. Approved
-manual uploads belong under `data/dataset/record/<category>/`. Existing approved
-records using legacy locations are reconciled to this structure when the
-application starts.
+Built-in knowledge belongs under `data/dataset/system/<category>/`. Approved manual uploads belong under `data/dataset/record/<category>/`. Existing approved records using legacy locations are reconciled to this structure when the application starts.
 
-Aggregate operational questions such as "How many pending dataset uploads are
-there?" use an allowlisted SQL tool. The model cannot submit arbitrary SQL.
+Aggregate operational questions such as "How many pending dataset uploads are there?" use an allowlisted SQL tool. The model cannot submit arbitrary SQL.
 
-Original uploads remain in `data/uploads/` for audit purposes. They are not
-indexed until approved. Treat these local data paths as sensitive and restrict
-access to the machine running the application.
+Original uploads remain in `data/uploads/` for audit purposes. They are not indexed until approved. Treat these local data paths as sensitive and restrict access to the machine running the application.
 
 ```mermaid
 flowchart LR
@@ -297,9 +285,13 @@ The index automatically rebuilds when files under `data/dataset/` change. Add fa
 ### Latest executable evaluation
 
 \- **Evaluation date:** 2026-12-22
+
 \- **Runner:** `src/agent/evaluation/runner.py`
+
 \- **Model:** `gemini-3.5-flash`
+
 \- **Index:** 47 chunks loaded from the persistent ChromaDB index
+
 \- **Evaluation set:** 2 pricing-policy golden cases
 
 | Metric | Result | Definition |
@@ -329,25 +321,19 @@ The index automatically rebuilds when files under `data/dataset/` change. Add fa
 
 ### Interpretation and limitations
 
-The result confirms the current pricing scenarios retrieve the intended source
-and produce the expected factual phrases. It is a small, local regression
-baseline rather than a statistically representative quality benchmark.
+The result confirms the current pricing scenarios retrieve the intended source and produce the expected factual phrases. It is a small, local regression baseline rather than a statistically representative quality benchmark.
 
-\- Retrieval is reported as a document-level hit rate because every case has one
-  expected document; it is not mean average precision or recall at the chunk level.
-\- Answer correctness is phrase containment, not semantic equivalence, factuality,
-  groundedness, or citation correctness.
-\- The current set contains two cases and should be expanded before using the
-  score as a release-quality gate.
-\- Ragas faithfulness/relevance metrics and a separate independent LLM-judge
-  report are not included in this executable result yet. The teaching notebook
-  can be used for Ragas experiments, but it is not part of the production
-  evaluation command.
+\- Retrieval is reported as a document-level hit rate because every case has one expected document; it is not mean average precision or recall at the chunk level.
 
-Add regression cases to `DEFAULT_GOLDEN_SET` when production questions fail,
-and include edge cases from approved feedback through `feedback_to_golden()`.
-Future evaluation reports should record faithfulness, context precision/recall,
-answer relevance, citation validity, latency, and independent-judge agreement.
+\- Answer correctness is phrase containment, not semantic equivalence, factuality, groundedness, or citation correctness.
+
+\- The current set contains two cases and should be expanded before using the score as a release-quality gate.
+
+\- Ragas faithfulness/relevance metrics and a separate independent LLM-judge report are not included in this executable result yet. The teaching notebook can be used for Ragas experiments, but it is not part of the production evaluation command.
+
+\- Add regression cases to `DEFAULT_GOLDEN_SET` when production questions fail, and include edge cases from approved feedback through `feedback_to_golden()`.
+
+\- Future evaluation reports should record faithfulness, context precision/recall, answer relevance, citation validity, latency, and independent-judge agreement.
 
 ---
 
@@ -355,19 +341,28 @@ answer relevance, citation validity, latency, and independent-judge agreement.
 
 The chatbot opens in your browser at <http://localhost:8501>
 
-\- Type any question in the chat box
-\- Answers are grounded in the support documents
-\- Each answer shows the source document and confidence level
-\- Each assistant answer includes an inline text-to-speech player (**Play/Pause**, **Stop**, **Rewind/Forward 10s**, and live speed control starting at `0.9x`)
-\- Suggested questions appear on the home screen
+\- Type any question in the chat box.
+
+\- Answers are grounded in the support documents.
+
+\- Each answer shows the source document and confidence level.
+
+\- Each assistant answer includes an inline text-to-speech player (**Play/Pause**, **Stop**, **Rewind/Forward 10s**, and live speed control starting at `0.9x`).
+
+\- Suggested questions appear on the home screen.
+
 \- Chat history is saved locally in plaintext in `data/chat_history.sqlite3`, shared by all users of this app instance, and excluded from Git. Use the sidebar to search or reopen a chat; **New chat** starts a separate conversation.
 
 Try these:
 
 \- How many projects can I have on the free tier?
+
 \- How much does the Pro plan cost?
+
 \- Does the free tier include Jira integration?
+
 \- Can I recover a deleted task?
+
 \- What happens if I forget my password?
 
 *The API docs are also available at* <http://localhost:8000/docs>
