@@ -945,6 +945,137 @@ def diff_records(current: dict | None, proposed: dict) -> list[dict]:
     return differences
 
 
+def _split_answer_choices(text: str) -> list[str]:
+    normalized = (text or "").replace("\\n", "\n")
+    lines = [line.strip() for line in normalized.splitlines() if line.strip()]
+    if not lines:
+        return []
+    joined = " ".join(lines)
+    match_a = re.match(r"^([aA])([.)])\s+", joined)
+    if not match_a:
+        return lines
+    delimiter = re.escape(match_a.group(2))
+    markers = [(0, "a")]
+    search_from = match_a.end()
+    for letter in "bcdef":
+        pattern = re.compile(rf"\s+([{letter}{letter.upper()}]{delimiter}\s+)")
+        match = pattern.search(joined, search_from)
+        if not match:
+            break
+        markers.append((match.start(1), letter))
+        search_from = match.end(1)
+    if len(markers) < 2:
+        return lines
+    parts: list[str] = []
+    for index, (start, _) in enumerate(markers):
+        end = markers[index + 1][0] if index + 1 < len(markers) else len(joined)
+        parts.append(joined[start:end].strip())
+    return parts
+
+
+def format_qa_pair(question: str, answer: str = "") -> tuple[str, list[str]]:
+    clean_question = (question or "").replace("\\n", "\n").strip()
+    clean_answer = (answer or "").replace("\\n", "\n").strip()
+    clean_question = re.sub(
+        r"^(?:Question\s+\d+\s*[:.)-]\s*|\d+\s*[.):-]\s*)",
+        "",
+        clean_question,
+        flags=re.IGNORECASE,
+    ).strip()
+
+    embedded = re.search(r"(?:^|\s|\n)([aA][.)]\s+.+)", clean_question, re.DOTALL)
+    if embedded:
+        candidate_choices = _split_answer_choices(embedded.group(1))
+        if len(candidate_choices) >= 2:
+            prefix = clean_question[: embedded.start(1)].strip()
+            if prefix:
+                clean_question = prefix
+                if not clean_answer or len(_split_answer_choices(clean_answer)) < 2:
+                    clean_answer = "\n".join(candidate_choices)
+
+    return clean_question, _split_answer_choices(clean_answer)
+
+
+def render_qa_section(qa_pairs: list[dict]) -> list[str]:
+    lines = ["", "## Questions and answers"]
+    index = 0
+    for pair in qa_pairs:
+        question_text, answer_lines = format_qa_pair(
+            pair.get("question", ""), pair.get("answer", "")
+        )
+        if not question_text:
+            continue
+        index += 1
+        lines.extend(["", f"Question {index}: {question_text}"])
+        if answer_lines:
+            lines.extend(["", "Answer:", *answer_lines])
+    return lines if index else []
+
+
+def reformat_record_qa_section(text: str) -> str:
+    heading_match = re.search(r"(?m)^##\s+Questions and answers\s*$", text)
+    if not heading_match:
+        return text
+
+    prefix = text[: heading_match.start()].rstrip()
+    remainder = text[heading_match.end() :]
+    next_heading = re.search(r"(?m)^##\s+", remainder)
+    if next_heading:
+        qa_body = remainder[: next_heading.start()].strip()
+        suffix = remainder[next_heading.start() :].rstrip()
+    else:
+        qa_body = remainder.strip()
+        suffix = ""
+
+    if not qa_body:
+        return text
+
+    block_pattern = re.compile(
+        r"\n+(?=(?:Q:\s*|Question\s+\d+\s*[:.)-]\s*))", re.IGNORECASE
+    )
+    blocks = block_pattern.split(qa_body)
+    pairs: list[dict] = []
+    for block in blocks:
+        stripped = block.strip()
+        if not stripped:
+            continue
+        legacy_match = re.match(
+            r"^Q:\s*(.*?)(?:\n+A:\s*(.*))?$", stripped, re.DOTALL | re.IGNORECASE
+        )
+        if legacy_match:
+            pairs.append(
+                {
+                    "question": legacy_match.group(1),
+                    "answer": legacy_match.group(2) or "",
+                }
+            )
+            continue
+        modern_match = re.match(
+            r"^Question\s+\d+\s*[:.)-]\s*(.*?)(?:\n+Answer:\s*\n?(.*))?$",
+            stripped,
+            re.DOTALL | re.IGNORECASE,
+        )
+        if modern_match:
+            pairs.append(
+                {
+                    "question": modern_match.group(1),
+                    "answer": modern_match.group(2) or "",
+                }
+            )
+
+    if not pairs:
+        return text
+
+    qa_lines = render_qa_section(pairs)
+    if not qa_lines:
+        return text
+
+    parts = [prefix, "\n".join(qa_lines).lstrip("\n")]
+    if suffix:
+        parts.append(suffix)
+    return "\n\n".join(part for part in parts if part).strip() + "\n"
+
+
 def render_dataset_document(document: dict) -> str:
     lines = [f"# {document['title']}"]
     lines.extend(
@@ -961,11 +1092,7 @@ def render_dataset_document(document: dict) -> str:
     for section in document.get("sections", []):
         lines.extend(["", f"## {section['heading']}", section["content"]])
     if document.get("qa_pairs"):
-        lines.extend(["", "## Questions and answers"])
-        for pair in document["qa_pairs"]:
-            lines.extend(["", f"Q: {pair['question']}"])
-            if pair.get("answer"):
-                lines.append(f"A: {pair['answer']}")
+        lines.extend(render_qa_section(document["qa_pairs"]))
     return "\n".join(lines).strip() + "\n"
 
 

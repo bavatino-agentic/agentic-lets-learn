@@ -5,6 +5,7 @@ import getpass
 import requests
 import streamlit as st
 
+from src.agent.ingestion.store import format_qa_pair
 from src.frontend.components.ui import API_URL, issue_logger, show_api_error
 
 
@@ -370,10 +371,13 @@ def _render_extracted_record_details(selected: dict) -> None:
         st.write(section.get("content", ""))
     if extracted.get("qa_pairs"):
         st.markdown("**Questions and answers**")
-        for pair in extracted["qa_pairs"]:
-            st.markdown(f"**Q:** {pair.get('question', '')}")
-            if pair.get("answer"):
-                st.markdown(f"**A:** {pair.get('answer', '')}")
+        for index, pair in enumerate(extracted["qa_pairs"], start=1):
+            question_text, answer_lines = format_qa_pair(
+                pair.get("question", ""), pair.get("answer", "")
+            )
+            st.markdown(f"**Question {index}:** {question_text}")
+            if answer_lines:
+                st.markdown("**Answer:**  \n" + "  \n".join(answer_lines))
 
 
 def _render_review_queue(review_slot) -> None:

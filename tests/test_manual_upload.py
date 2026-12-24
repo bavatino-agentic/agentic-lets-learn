@@ -12,6 +12,7 @@ from src.agent.ingestion.store import (
     ManualUploadStore,
     diff_records,
     parse_open_file_command,
+    reformat_record_qa_section,
     render_dataset_document,
 )
 from src.agent.ingestion.sql_tool import DatasetSqlTool
@@ -118,8 +119,12 @@ class ManualUploadOCRTests(unittest.TestCase):
             "## GREAT-HORNED OWLS\n"
             "Have you ever heard a hoot as the sun goes down?\n\n"
             "## Questions and answers\n\n"
-            "Q: 1. In this passage, the word swoop means . . .\n"
-            "A: a. run. b. fly. c. skip. d. skate.\n",
+            "Question 1: In this passage, the word swoop means . . .\n\n"
+            "Answer:\n"
+            "a. run.\n"
+            "b. fly.\n"
+            "c. skip.\n"
+            "d. skate.\n",
         )
 
     def test_image_extraction_sends_inline_vision_payload(self):
@@ -184,8 +189,8 @@ class ManualUploadOCRTests(unittest.TestCase):
         self.assertEqual(document.qa_pairs[0].answer, "")
 
         rendered = render_dataset_document(document.model_dump(mode="json"))
-        self.assertIn("Q: 4. Write your thoughts.", rendered)
-        self.assertNotIn("A: ", rendered)
+        self.assertIn("Question 1: Write your thoughts.", rendered)
+        self.assertNotIn("Answer:", rendered)
 
     def test_extraction_retries_with_json_object_fallback_after_invalid_first_attempt(self):
         valid_payload = {
@@ -281,6 +286,75 @@ class ManualUploadOCRTests(unittest.TestCase):
 
         with self.assertRaises(ValueError):
             parse_json_object("[1, 2, 3]")
+
+    def test_reformat_record_qa_section_handles_all_variants_and_is_idempotent(self):
+        sample = (
+            "# Sample Record\n\n"
+            "Record: sample-1\n"
+            "Category: reading\n\n"
+            "## Summary\n"
+            "Summary line.\n\n"
+            "## Sample Record\n"
+            "Body line.\n\n"
+            "## Questions and answers\n\n"
+            "Q: 1. Inline choices question?\n"
+            "A: a. one. b. two. c. three. d. four.\n\n"
+            "Q: Non-numbered question?\n"
+            "A: a. alpha\nb. beta\nc. gamma\nd. delta\n\n"
+            "Q: 3. Embedded choices with empty A? a. red b. blue c. green d. yellow\n\n"
+            "Q: 4. Embedded choices with single A? a. dog b. cat c. bird d. fish\n"
+            "A: b. cat\n\n"
+            "Q: 5. Escaped newlines?\\n\n"
+            "A: a. first.\\nb. second.\\nc. third.\\nd. fourth.\n\n"
+            "Q: 6. Plain text question?\n"
+            "A: Twenty days.\n"
+        )
+        expected = (
+            "# Sample Record\n\n"
+            "Record: sample-1\n"
+            "Category: reading\n\n"
+            "## Summary\n"
+            "Summary line.\n\n"
+            "## Sample Record\n"
+            "Body line.\n\n"
+            "## Questions and answers\n\n"
+            "Question 1: Inline choices question?\n\n"
+            "Answer:\n"
+            "a. one.\n"
+            "b. two.\n"
+            "c. three.\n"
+            "d. four.\n\n"
+            "Question 2: Non-numbered question?\n\n"
+            "Answer:\n"
+            "a. alpha\n"
+            "b. beta\n"
+            "c. gamma\n"
+            "d. delta\n\n"
+            "Question 3: Embedded choices with empty A?\n\n"
+            "Answer:\n"
+            "a. red\n"
+            "b. blue\n"
+            "c. green\n"
+            "d. yellow\n\n"
+            "Question 4: Embedded choices with single A?\n\n"
+            "Answer:\n"
+            "a. dog\n"
+            "b. cat\n"
+            "c. bird\n"
+            "d. fish\n\n"
+            "Question 5: Escaped newlines?\n\n"
+            "Answer:\n"
+            "a. first.\n"
+            "b. second.\n"
+            "c. third.\n"
+            "d. fourth.\n\n"
+            "Question 6: Plain text question?\n\n"
+            "Answer:\n"
+            "Twenty days.\n"
+        )
+        reformatted = reformat_record_qa_section(sample)
+        self.assertEqual(reformatted, expected)
+        self.assertEqual(reformat_record_qa_section(reformatted), reformatted)
 
 
 class ManualUploadStoreTests(unittest.TestCase):
