@@ -11,10 +11,13 @@ from src.frontend.components.ui import FRONTEND_DIR, load_png_data_uri
 
 def render_sidebar() -> None:
     with st.sidebar:
-        logo_path = FRONTEND_DIR / "assets" / "bavatino-logo-white.png"
+        logo_light = FRONTEND_DIR / "assets" / "bavatino-logo.png"
+        logo_dark = FRONTEND_DIR / "assets" / "bavatino-logo-white.png"
         st.markdown(
-            f'<div class="brand-logo-wrap"><img src="'
-            f'{load_png_data_uri(str(logo_path))}" alt="Bavatino"></div>',
+            '<div class="brand-logo-wrap">'
+            f'<img class="brand-logo-light" src="{load_png_data_uri(str(logo_light))}" alt="Bavatino">'
+            f'<img class="brand-logo-dark" src="{load_png_data_uri(str(logo_dark))}" alt="Bavatino">'
+            "</div>",
             unsafe_allow_html=True,
         )
         search = st.text_input(
