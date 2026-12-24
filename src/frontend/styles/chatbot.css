@@ -1559,8 +1559,28 @@ body[data-theme="dark"] [class*="st-key-clarify_"] button:hover {
 }
 
 /* Composer */
+[data-testid="stBottom"] {
+    overflow: visible !important;
+}
+
+[data-testid="stBottom"]::before {
+    content: "";
+    position: absolute;
+    right: 0;
+    bottom: 100%;
+    left: 0;
+    height: 28px;
+    pointer-events: none;
+    background: linear-gradient(to top, var(--canvas) 0%, transparent 100%);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    -webkit-mask-image: linear-gradient(to top, #000 35%, transparent 100%);
+    mask-image: linear-gradient(to top, #000 35%, transparent 100%);
+}
+
 [data-testid="stBottom"] > div,
 [data-testid="stBottomBlockContainer"] {
+    padding-top: 4px !important;
     padding-bottom: 12px !important;
 }
 
