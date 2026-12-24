@@ -562,15 +562,14 @@ def render_upload_popup() -> None:
 
 
 def render_upload_surfaces() -> None:
-    if st.session_state.get("knowledge_upload_open", False):
-        render_upload_popup()
     with st.container(key="open_upload_popup"):
         if st.button(
             "+",
             key="open_upload_panel_action",
-            help="Upload documents",
         ):
             st.session_state.knowledge_upload_open = not st.session_state.get(
                 "knowledge_upload_open", False
             )
             st.rerun()
+    if st.session_state.get("knowledge_upload_open", False):
+        render_upload_popup()
