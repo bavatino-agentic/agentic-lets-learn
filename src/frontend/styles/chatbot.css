@@ -912,6 +912,10 @@ body[data-theme="dark"] .brand-logo-dark {
     display: block !important;
 }
 
+[data-testid="stSidebar"] [data-testid="stElementContainer"]:has([data-testid="stTextInput"]) {
+    margin-bottom: 10px !important;
+}
+
 [data-testid="stSidebar"] [data-testid="stTextInput"] {
     position: relative;
 }
@@ -924,7 +928,15 @@ body[data-theme="dark"] .brand-logo-dark {
     box-shadow: none !important;
 }
 
+[data-testid="stSidebar"] [data-testid="stTextInput"] [data-baseweb="input"],
+[data-testid="stSidebar"] [data-testid="stTextInput"] [data-baseweb="base-input"] {
+    height: auto !important;
+    min-height: 42px;
+    overflow: visible !important;
+}
+
 [data-testid="stSidebar"] [data-testid="stTextInput"] input {
+    box-sizing: border-box;
     height: 42px;
     min-height: 42px;
     padding: 0 14px 0 36px;
@@ -969,7 +981,8 @@ body[data-theme="dark"] .brand-logo-dark {
 }
 
 .chat-list-heading {
-    margin: -4px 2px 6px;
+    margin: 0 2px 6px;
+    padding-top: 8px;
     color: var(--sidebar-muted);
     font: 700 12px/1.2 var(--font-display);
     letter-spacing: 0.08em;
@@ -2178,6 +2191,7 @@ body[data-theme="dark"] [data-testid="stSidebar"] .st-key-new_chat button * {
     }
 
     .chat-list-heading {
+        margin-top: 12px;
         font-size: 11px;
     }
 
