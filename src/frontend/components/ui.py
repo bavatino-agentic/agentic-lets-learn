@@ -402,6 +402,42 @@ def render_browser_bridge() -> None:
                 url.searchParams.delete('chat_id');
                 parentWin.history.replaceState(null, '', url);
             }
+            const MATERIAL_FALLBACK_SIGNS = {
+                keyboard_double_arrow_right: '»',
+                keyboard_double_arrow_left: '«',
+                keyboard_arrow_down: '▾',
+                keyboard_arrow_right: '▸',
+                keyboard_arrow_up: '▴',
+                close: '×',
+                dark_mode: '☾',
+                light_mode: '☀',
+                attach_file: '+',
+                comment: '+',
+                search: '⌕',
+                check: '✓',
+                error: '!',
+                warning: '!',
+                info: 'i',
+            };
+            function replaceUnloadedMaterialIcons() {
+                const fontLoaded = !doc.fonts
+                    || doc.fonts.check('16px "Material Symbols Rounded"');
+                doc.querySelectorAll('[data-testid="stIconMaterial"]').forEach(el => {
+                    if (!el.dataset.materialName) {
+                        const raw = (el.textContent || '').trim();
+                        if (raw) el.dataset.materialName = raw;
+                    }
+                    const name = el.dataset.materialName;
+                    if (!name) return;
+                    if (fontLoaded) {
+                        if (el.textContent !== name) el.textContent = name;
+                    } else {
+                        const fallback = MATERIAL_FALLBACK_SIGNS[name]
+                            || name.charAt(0).toUpperCase();
+                        if (el.textContent !== fallback) el.textContent = fallback;
+                    }
+                });
+            }
             function syncThemeControl() {
                 const dark = doc.documentElement.dataset.theme === 'dark';
                 doc.querySelectorAll('.st-key-theme_toggle_toolbar button').forEach(button => {
@@ -451,6 +487,7 @@ def render_browser_bridge() -> None:
             }
             function alignComposerControls() {
                 syncThemeControl();
+                replaceUnloadedMaterialIcons();
                 const submitBtn = doc.querySelector(
                     '[data-testid="stChatInputSubmitButton"]'
                 );
@@ -494,6 +531,7 @@ def render_browser_bridge() -> None:
                 parentWin.removeEventListener('resize', alignComposerControls);
             };
             alignComposerControls();
+            doc.fonts?.ready?.then(replaceUnloadedMaterialIcons);
             parentWin.requestAnimationFrame(() => {
                 alignComposerControls();
                 doc.documentElement.dataset.bavatinoReady = 'true';

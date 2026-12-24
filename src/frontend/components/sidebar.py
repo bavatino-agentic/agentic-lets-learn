@@ -99,7 +99,7 @@ def render_sidebar() -> None:
 
     with st.container(key="theme_toggle_toolbar"):
         st.button(
-            "",
+            "◐",
             key="toggle_theme",
             help="Switch theme",
         )

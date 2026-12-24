@@ -61,6 +61,9 @@
     --icon-close: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960'%3E%3Cpath d='M480-438 270-228q-9 9-21 9t-21-9q-9-9-9-21t9-21l210-210-210-210q-9-9-9-21t9-21q9-9 21-9t21 9l210 210 210-210q9-9 21-9t21 9q9 9 9 21t-9 21L522-480l210 210q9 9 9 21t-9 21q-9 9-21 9t-21-9L480-438Z'/%3E%3C/svg%3E");
     --icon-attach-file: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960'%3E%3Cpath d='M728-326q0 103-72.18 174.5-72.17 71.5-175 71.5Q378-80 305.5-151.5T233-326v-380q0-72.5 51.5-123.25T408-880q72 0 123.5 50.75T583-706v360q0 42-30 72t-72.5 30q-42.5 0-72.5-29.67-30-29.68-30-72.33v-340q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v340q0 17 12.5 29.5t30.64 12.5q18.14 0 30-12.5T523-346v-360q0-48-33.5-81t-81.71-33q-48.21 0-81.5 33.06T293-706v380q0 78 54.97 132T481-140q77.92 0 132.46-54Q668-248 668-326v-360q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v360Z'/%3E%3C/svg%3E");
     --icon-search: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cline x1='16.65' y1='16.65' x2='21' y2='21'/%3E%3C/svg%3E");
+    --icon-send: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 2 11 13'/%3E%3Cpath d='m22 2-7 20-4-9-9-4 20-7Z'/%3E%3C/svg%3E");
+    --icon-chevrons-right: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 17 5-5-5-5'/%3E%3Cpath d='m13 17 5-5-5-5'/%3E%3C/svg%3E");
+    --icon-chevrons-left: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m11 17-5-5 5-5'/%3E%3Cpath d='m18 17-5-5 5-5'/%3E%3C/svg%3E");
 }
 
 :root[data-theme="dark"],
@@ -338,7 +341,12 @@ body:has([data-testid="stSidebar"][aria-expanded="false"]) [data-testid="stStatu
 .st-key-open_upload_popup button::before,
 .st-key-close_knowledge_upload_drawer button::before,
 [data-testid="stSidebar"] .st-key-new_chat button [data-testid="stMarkdownContainer"] p::before,
-[data-testid="stSidebar"] [data-testid="stTextInput"] [data-baseweb="input"]::before {
+[data-testid="stSidebar"] [data-testid="stTextInput"] [data-baseweb="input"]::before,
+[data-testid="stChatInputSubmitButton"]::before,
+[data-testid="stSidebarCollapsedControl"] button::before,
+[data-testid="stExpandSidebarButton"] button::before,
+[data-testid="stExpandSidebarButton"]::before,
+[data-testid="stSidebarCollapseButton"] button::before {
     -webkit-mask-repeat: no-repeat;
     -webkit-mask-position: center;
     -webkit-mask-size: contain;
@@ -445,7 +453,8 @@ body:has([data-testid="stSidebar"][aria-expanded="false"]) [data-testid="stStatu
 }
 
 .st-key-theme_toggle_toolbar button [data-testid="stMarkdownContainer"],
-.st-key-open_upload_popup button [data-testid="stMarkdownContainer"] {
+.st-key-open_upload_popup button [data-testid="stMarkdownContainer"],
+.st-key-close_knowledge_upload_drawer button [data-testid="stMarkdownContainer"] {
     display: none !important;
 }
 
@@ -809,17 +818,59 @@ body:has(.st-key-knowledge_upload_drawer) [data-testid="stBottom"] {
 [data-testid="stExpandSidebarButton"] [data-testid="stIconMaterial"],
 [data-testid="stSidebarCollapseButton"] svg,
 [data-testid="stSidebarCollapseButton"] [data-testid="stIconMaterial"] {
-    width: 22px !important;
-    height: 22px !important;
+    display: none !important;
+}
+
+[data-testid="stSidebarCollapsedControl"] button,
+[data-testid="stExpandSidebarButton"] button,
+[data-testid="stSidebarCollapseButton"] button {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    min-width: 34px;
+    height: 34px;
+    min-height: 34px;
+    padding: 0;
     color: var(--brand-purple) !important;
-    fill: currentColor;
+}
+
+[data-testid="stSidebarCollapsedControl"] button::before,
+[data-testid="stExpandSidebarButton"] button::before,
+[data-testid="stExpandSidebarButton"]:not(:has(button))::before,
+[data-testid="stSidebarCollapseButton"] button::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 18px;
+    height: 18px;
+    transform: translate(-50%, -50%);
+    background: currentColor;
+}
+
+[data-testid="stSidebarCollapsedControl"] button::before,
+[data-testid="stExpandSidebarButton"] button::before,
+[data-testid="stExpandSidebarButton"]:not(:has(button))::before {
+    -webkit-mask-image: var(--icon-chevrons-right);
+    mask-image: var(--icon-chevrons-right);
+}
+
+[data-testid="stSidebarCollapseButton"] button::before {
+    -webkit-mask-image: var(--icon-chevrons-left);
+    mask-image: var(--icon-chevrons-left);
+}
+
+[data-testid="stExpandSidebarButton"]:not(:has(button)) {
+    color: var(--brand-purple) !important;
 }
 
 [data-testid="stSidebarCollapseButton"] button {
     border: 1px solid rgba(167, 139, 250, 0.2) !important;
     border-radius: 8px;
     background: transparent !important;
-    color: var(--brand-purple-light) !important;
+    color: var(--brand-purple) !important;
 }
 
 [data-testid="stSidebarCollapseButton"] button:hover,
@@ -1519,18 +1570,19 @@ body[data-theme="dark"] [class*="st-key-clarify_"] button:hover {
     max-width: 760px;
     box-sizing: border-box;
     margin: 0 auto;
-    padding: 0;
-    border: 1px solid rgba(124, 58, 237, 0.22);
-    border-radius: 15px;
-    background: rgba(255, 255, 255, 0.96);
-    box-shadow: var(--shadow-lg);
+    padding: 4px 6px;
+    border: 1px solid var(--control-border);
+    border-radius: 14px;
+    background: var(--surface);
+    box-shadow: var(--shadow-sm);
+    transition: border-color 160ms ease, box-shadow 160ms ease;
 }
 
 [data-testid="stChatInput"]:focus-within {
     border-color: var(--brand-purple);
     box-shadow:
-        0 0 0 3px rgba(56, 189, 248, 0.16),
-        var(--shadow-lg);
+        0 0 0 3px rgba(124, 58, 237, 0.14),
+        var(--shadow-sm);
 }
 
 [data-testid="stChatInput"] div,
@@ -1548,7 +1600,9 @@ body[data-theme="dark"] [class*="st-key-clarify_"] button:hover {
     background: transparent !important;
     color: var(--text);
     caret-color: var(--text) !important;
-    font-size: 17px;
+    font-family: var(--font-body);
+    font-size: 15px;
+    line-height: 1.45;
 }
 
 [data-testid="stChatInput"] textarea::placeholder {
@@ -1561,23 +1615,31 @@ body[data-theme="dark"] [class*="st-key-clarify_"] button:hover {
 }
 
 [data-testid="stChatInput"] button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    min-width: 34px;
+    height: 34px;
+    min-height: 34px;
     margin: 0;
-    padding: 5px;
+    padding: 0;
     border-radius: 10px;
-    background: linear-gradient(135deg, var(--brand-purple), var(--brand-deep));
+    background: var(--sidebar-control);
     color: var(--on-accent);
     font-size: 15px;
-    transition: opacity 160ms ease, filter 160ms ease;
+    transition: background-color 160ms ease, opacity 160ms ease;
 }
 
 [data-testid="stChatInput"] button:disabled {
-    opacity: 0.35 !important;
+    opacity: 0.38 !important;
     cursor: default !important;
 }
 
 [data-testid="stChatInput"] button:not(:disabled):hover,
 [data-testid="stChatInput"] button:not(:disabled):focus-visible {
-    filter: brightness(0.9);
+    background: var(--sidebar-control-hover);
+    filter: none;
 }
 
 [data-testid="stChatInputSubmitButton"] svg {
@@ -1585,13 +1647,13 @@ body[data-theme="dark"] [class*="st-key-clarify_"] button:hover {
 }
 
 [data-testid="stChatInputSubmitButton"]::before {
-    content: "➤";
-    display: inline-block;
-    padding: 5px;
-    color: inherit;
-    font-size: 15px;
-    line-height: 1;
-    transform: none;
+    content: "";
+    display: block;
+    width: 17px;
+    height: 17px;
+    background: currentColor;
+    -webkit-mask-image: var(--icon-send);
+    mask-image: var(--icon-send);
 }
 
 body:has(.processing-state) [data-testid="stChatInputSubmitButton"] {
@@ -1604,8 +1666,8 @@ body:has(.processing-state) [data-testid="stChatInputSubmitButton"] {
     right: calc((100vw - min(620px, calc(100vw - 32px))) / 2 + 14px);
     bottom: 48px;
     left: auto;
-    width: 32px;
-    height: 32px;
+    width: 34px;
+    height: 34px;
     z-index: 102;
     margin: 0;
     padding: 0;
@@ -1613,17 +1675,17 @@ body:has(.processing-state) [data-testid="stChatInputSubmitButton"] {
 }
 
 .st-key-stop_request button {
-    width: 32px !important;
-    min-height: 32px !important;
-    height: 32px !important;
+    width: 34px !important;
+    min-height: 34px !important;
+    height: 34px !important;
     margin: 0 !important;
     padding: 0 !important;
     display: flex !important;
     align-items: center !important;
     justify-content: center !important;
     border: 0;
-    border-radius: 8px;
-    background: var(--accent-purple-deep);
+    border-radius: 10px;
+    background: var(--sidebar-control);
     color: var(--on-accent);
     box-shadow: none;
     font-size: 0;
@@ -1631,7 +1693,7 @@ body:has(.processing-state) [data-testid="stChatInputSubmitButton"] {
 
 .st-key-stop_request button:hover,
 .st-key-stop_request button:focus-visible {
-    background: var(--accent-purple-deep-hover);
+    background: var(--sidebar-control-hover);
 }
 
 .st-key-stop_request button > div,
@@ -1992,6 +2054,10 @@ body[data-theme="dark"] .st-key-close_knowledge_upload_drawer button:hover {
     color: var(--brand-purple) !important;
 }
 
+body[data-theme="dark"] [data-testid="stSidebarCollapsedControl"] button,
+body[data-theme="dark"] [data-testid="stExpandSidebarButton"] button,
+body[data-theme="dark"] [data-testid="stExpandSidebarButton"]:not(:has(button)),
+body[data-theme="dark"] [data-testid="stSidebarCollapseButton"] button,
 body[data-theme="dark"] [data-testid="stSidebarCollapsedControl"] svg,
 body[data-theme="dark"] [data-testid="stSidebarCollapsedControl"] [data-testid="stIconMaterial"],
 body[data-theme="dark"] [data-testid="stExpandSidebarButton"] svg,
@@ -2011,6 +2077,16 @@ body[data-theme="dark"] [data-testid="stChatMessage"]:has(.user-question)
 body[data-theme="dark"] [data-testid="stChatInput"] {
     border-color: var(--dark-border);
     background: var(--surface);
+    box-shadow: none;
+}
+
+body[data-theme="dark"] [data-testid="stChatInput"]:focus-within {
+    border-color: var(--brand-purple);
+    box-shadow: 0 0 0 3px rgba(167, 139, 250, 0.2);
+}
+
+body[data-theme="dark"] [data-testid="stChatInput"] textarea::placeholder {
+    color: var(--dark-placeholder);
 }
 
 body[data-theme="dark"] [data-testid="stSidebar"] .st-key-new_chat button,

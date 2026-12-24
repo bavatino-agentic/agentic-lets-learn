@@ -488,7 +488,7 @@ def render_upload_popup() -> None:
             unsafe_allow_html=True,
         )
         if st.button(
-            "",
+            "×",
             key="close_knowledge_upload_drawer",
             help="Close knowledge uploads",
             type="secondary",
@@ -566,7 +566,7 @@ def render_upload_surfaces() -> None:
         render_upload_popup()
     with st.container(key="open_upload_popup"):
         if st.button(
-            "",
+            "+",
             key="open_upload_panel_action",
             help="Upload documents",
         ):
