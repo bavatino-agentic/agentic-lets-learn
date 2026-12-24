@@ -12,7 +12,6 @@ from src.agent.ingestion.store import (
     ManualUploadStore,
     diff_records,
     parse_open_file_command,
-    reformat_record_qa_section,
     render_dataset_document,
 )
 from src.agent.ingestion.sql_tool import DatasetSqlTool
@@ -84,8 +83,8 @@ class ManualUploadOCRTests(unittest.TestCase):
             ],
             "qa_pairs": [
                 {
-                    "question": "1. In this passage, the word swoop means . . .",
-                    "answer": "a. run. b. fly. c. skip. d. skate.",
+                    "question": "In this passage, the word swoop means . . .",
+                    "answer": "a. run.\nb. fly.\nc. skip.\nd. skate.",
                 }
             ],
         }
@@ -109,6 +108,8 @@ class ManualUploadOCRTests(unittest.TestCase):
         self.assertIn("Extract ONLY the body content verbatim into coherent sections", prompt_text)
         self.assertIn("Do NOT include file/worksheet metadata, page headers, Name/Date blanks", prompt_text)
         self.assertIn("footers", prompt_text)
+        self.assertIn('Put ONLY the clean question text in "question"', prompt_text)
+        self.assertIn('each choice on its own line', prompt_text)
         self.assertEqual(
             rendered,
             "# GREAT-HORNED OWLS\n\n"
@@ -161,7 +162,7 @@ class ManualUploadOCRTests(unittest.TestCase):
             "effective_date": "",
             "summary": None,
             "sections": [{"heading": "", "content": "Body text."}],
-            "qa_pairs": [{"question": "4. Write your thoughts.", "answer": ""}],
+            "qa_pairs": [{"question": "Write your thoughts.", "answer": ""}],
         }
         gateway = Mock()
         gateway.complete.return_value = SimpleNamespace(
@@ -184,7 +185,7 @@ class ManualUploadOCRTests(unittest.TestCase):
         self.assertEqual(document.summary, "")
         self.assertEqual(document.sections[0].heading, "Worksheet Title")
         self.assertEqual(document.sections[0].content, "Body text.")
-        self.assertEqual(document.qa_pairs[0].question, "4. Write your thoughts.")
+        self.assertEqual(document.qa_pairs[0].question, "Write your thoughts.")
         self.assertEqual(document.qa_pairs[0].answer, "")
 
         rendered = render_dataset_document(document.model_dump(mode="json"))
@@ -286,91 +287,56 @@ class ManualUploadOCRTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             parse_json_object("[1, 2, 3]")
 
-    def test_reformat_record_qa_section_handles_all_variants_and_is_idempotent(self):
-        sample = (
-            "# Sample Record\n\n"
-            "Record: sample-1\n"
-            "Category: reading\n\n"
-            "## Summary\n"
-            "Summary line.\n\n"
-            "## Sample Record\n"
-            "Body line.\n\n"
-            "## Questions and answers\n\n"
-            "Q: 1. Inline choices question?\n"
-            "A: a. one. b. two. c. three. d. four.\n\n"
-            "Q: Non-numbered question?\n"
-            "A: a. alpha\nb. beta\nc. gamma\nd. delta\n\n"
-            "Q: 3. Embedded choices with empty A? a. red b. blue c. green d. yellow\n\n"
-            "Q: 4. Embedded choices with single A? a. dog b. cat c. bird d. fish\n"
-            "A: b. cat\n\n"
-            "Q: 5. Escaped newlines?\\n\n"
-            "A: a. first.\\nb. second.\\nc. third.\\nd. fourth.\n\n"
-            "Q: 6. Plain text question?\n"
-            "A: Twenty days.\n"
-        )
-        expected = (
-            "# Sample Record\n\n"
-            "Record: sample-1\n"
-            "Category: reading\n\n"
-            "## Summary\n"
-            "Summary line.\n\n"
-            "## Sample Record\n"
-            "Body line.\n\n"
-            "## Questions and answers\n\n"
-            "Question 1: Inline choices question?\n"
-            "a. one.\n"
-            "b. two.\n"
-            "c. three.\n"
-            "d. four.\n\n"
-            "Question 2: Non-numbered question?\n"
-            "a. alpha\n"
-            "b. beta\n"
-            "c. gamma\n"
-            "d. delta\n\n"
-            "Question 3: Embedded choices with empty A?\n"
-            "a. red\n"
-            "b. blue\n"
-            "c. green\n"
-            "d. yellow\n\n"
-            "Question 4: Embedded choices with single A?\n"
-            "a. dog\n"
-            "b. cat\n"
-            "c. bird\n"
-            "d. fish\n\n"
-            "Question 5: Escaped newlines?\n"
-            "a. first.\n"
-            "b. second.\n"
-            "c. third.\n"
-            "d. fourth.\n\n"
-            "Question 6: Plain text question?\n"
-            "Twenty days.\n"
-        )
-        reformatted = reformat_record_qa_section(sample)
-        self.assertEqual(reformatted, expected)
-        self.assertEqual(reformat_record_qa_section(reformatted), reformatted)
+    def test_extraction_prompt_loaded_from_prompts_folder(self):
+        from src.agent.rag.prompts import load_extraction_prompt
 
-        with_answer_header = (
-            "# Sample Record\n\n"
-            "## Questions and answers\n\n"
-            "Question 1: Sample question?\n\n"
-            "Answer:\n"
-            "a. one.\n"
-            "b. two.\n"
-            "c. three.\n"
-            "d. four.\n"
-        )
-        stripped = reformat_record_qa_section(with_answer_header)
-        self.assertEqual(
-            stripped,
-            "# Sample Record\n\n"
-            "## Questions and answers\n\n"
-            "Question 1: Sample question?\n"
-            "a. one.\n"
-            "b. two.\n"
-            "c. three.\n"
-            "d. four.\n",
-        )
-        self.assertEqual(reformat_record_qa_section(stripped), stripped)
+        system, user_template, retry = load_extraction_prompt()
+        self.assertTrue(system)
+        self.assertIn("{category}", user_template)
+        self.assertTrue(retry)
+
+        valid_payload = {
+            "record_key": "DOC-1",
+            "title": "Sample",
+            "category": "hr",
+            "effective_date": None,
+            "summary": "",
+            "sections": [{"heading": "Body", "content": "Hello."}],
+            "qa_pairs": [],
+        }
+        gateway = Mock()
+        gateway.complete.side_effect = [
+            SimpleNamespace(
+                choices=[
+                    SimpleNamespace(
+                        finish_reason="stop",
+                        message=SimpleNamespace(content="not json"),
+                    )
+                ]
+            ),
+            SimpleNamespace(
+                choices=[
+                    SimpleNamespace(
+                        finish_reason="stop",
+                        message=SimpleNamespace(content=json.dumps(valid_payload)),
+                    )
+                ]
+            ),
+        ]
+
+        with patch(
+            "src.agent.ingestion.ocr.load_extraction_prompt",
+            return_value=("CUSTOM SYS", "CUSTOM USER {category}", "CUSTOM RETRY"),
+        ):
+            extract_dataset_document(
+                gateway, "sample.txt", "text/plain", b"Hello.", "hr"
+            )
+
+        first_messages = gateway.complete.call_args_list[0].kwargs["messages"]
+        second_messages = gateway.complete.call_args_list[1].kwargs["messages"]
+        self.assertEqual(first_messages[0]["content"], "CUSTOM SYS")
+        self.assertIn("CUSTOM USER 'hr'", first_messages[1]["content"])
+        self.assertIn("CUSTOM RETRY", second_messages[1]["content"])
 
 
 class ManualUploadStoreTests(unittest.TestCase):

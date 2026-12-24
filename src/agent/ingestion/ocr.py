@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from src.agent.gateway.client import parse_json_object
 from src.agent.issue_logging import get_issue_logger
+from src.agent.rag.prompts import load_extraction_prompt
 
 issue_logger = get_issue_logger()
 
@@ -96,12 +97,6 @@ EXTRACTION_SCHEMA = {
 TEXT_MEDIA_TYPES = {"text/plain", "text/csv", "text/markdown"}
 MAX_TEXT_INPUT = 120_000
 _CORE_KEYS = {"record_key", "title", "sections", "qa_pairs", "summary"}
-_RETRY_REMINDER = (
-    "\n\nImportant: Return a single valid JSON object containing the exact keys "
-    "record_key, title, category, effective_date, summary, sections, and qa_pairs. "
-    "Properly escape all quotes and newlines inside JSON strings. "
-    "Include at least one non-empty section whenever readable text is present."
-)
 
 
 def _extract_response_text(response) -> tuple[str, str | None]:
@@ -279,10 +274,12 @@ def _format_validation_reason(exc: Exception, finish_reason: str | None) -> str:
     return reason
 
 
-def _build_retry_user_content(user_content: str | list[dict]) -> str | list[dict]:
+def _build_retry_user_content(
+    user_content: str | list[dict], retry_reminder: str
+) -> str | list[dict]:
     if isinstance(user_content, str):
-        return f"{user_content}{_RETRY_REMINDER}"
-    return [*user_content, {"type": "text", "text": _RETRY_REMINDER.strip()}]
+        return f"{user_content}\n\n{retry_reminder}"
+    return [*user_content, {"type": "text", "text": retry_reminder}]
 
 
 def extract_dataset_document(
@@ -293,21 +290,8 @@ def extract_dataset_document(
     category: str,
 ) -> ExtractedDatasetDocument:
     """Extract a document into structured body sections and Q&A pairs."""
-    prompt = (
-        "Extract this document into the supplied JSON schema using the structure: "
-        "record_key, title, category, effective_date, summary, sections, and qa_pairs. "
-        "Extract ONLY the body content verbatim into coherent sections (preserving "
-        "body paragraphs, lists, and tables) and extract every question with its "
-        "answer choices in proper reading order (e.g., a., b., c., d.) into qa_pairs. "
-        "Do NOT include file/worksheet metadata, page headers, Name/Date blanks, "
-        "series/unit banners, item/book codes, page numbers, copyright/publisher lines, "
-        "or footers in summary, sections, or qa_pairs. The supplied filename is "
-        "immutable source metadata and must be preserved exactly for upload identity; "
-        "do not derive or rename a dataset filename in the output. Do not invent "
-        "missing information. Use the filename stem as record_key only when the "
-        "document has no stable policy, form, document, or record identifier. "
-        f"Preserve the selected category exactly: {category!r}. Return only JSON."
-    )
+    system_prompt, user_prompt_template, retry_reminder = load_extraction_prompt()
+    prompt = user_prompt_template.replace("{category}", repr(category))
     if media_type in TEXT_MEDIA_TYPES or filename.lower().endswith(
         (".txt", ".csv", ".md")
     ):
@@ -331,16 +315,6 @@ def extract_dataset_document(
             },
         ]
 
-    system_prompt = (
-        "You are an OCR and structured-data extraction service. "
-        "Extract ONLY the body content verbatim into sections and "
-        "questions/answer choices into qa_pairs, keeping proper "
-        "reading order. Exclude all file/worksheet metadata, page "
-        "headers, Name/Date blanks, series/unit banners, item/book "
-        "codes, page numbers, copyright/publisher lines, and footers. "
-        "Preserve the uploaded filename exactly as source metadata; "
-        "never change it or invent an output filename."
-    )
     attempts = (
         (
             user_content,
@@ -356,7 +330,7 @@ def extract_dataset_document(
             },
         ),
         (
-            _build_retry_user_content(user_content),
+            _build_retry_user_content(user_content, retry_reminder),
             16000,
             0.1,
             {"type": "json_object"},
