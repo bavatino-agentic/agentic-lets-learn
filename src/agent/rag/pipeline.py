@@ -134,9 +134,9 @@ class RAGPipeline:
             ).start()
             return {
                 "answer": (
-                    "I couldn't find a clear match in the Let's Talk memory or data platform. "
-                    "Try asking about a feature, plan, integration, or "
-                    "troubleshooting issue, or rephrase your question."
+                    "I don't have enough information in the Let's Learn knowledge base or "
+                    "uploaded documents to answer that. Try rephrasing your question, "
+                    "adding more detail, or uploading the relevant document."
                 ),
                 "sources": [],
                 "ok": False,
@@ -147,7 +147,7 @@ class RAGPipeline:
         messages = [
             {
                 "role": "system",
-                "content": self.system_prompt.format(product_name="Let's Talk"),
+                "content": self.system_prompt.format(product_name="Let's Learn"),
             },
             {
                 "role": "user",
