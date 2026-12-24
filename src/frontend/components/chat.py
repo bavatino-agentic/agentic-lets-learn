@@ -377,6 +377,14 @@ def build_answer_footer_html(
             '<div class="tts-controls">'
             '<button type="button" class="tts-speed-btn" '
             'aria-label="Voice speed 1x" title="Change voice speed">1x</button>'
+            '<button type="button" class="tts-rewind-btn" '
+            'aria-label="Rewind 10 seconds" title="Rewind 10 seconds">'
+            '<span class="tts-rewind-icon" aria-hidden="true"></span>'
+            "</button>"
+            '<button type="button" class="tts-forward-btn" '
+            'aria-label="Forward 10 seconds" title="Forward 10 seconds">'
+            '<span class="tts-forward-icon" aria-hidden="true"></span>'
+            "</button>"
             '<button type="button" class="tts-stop-btn" '
             'aria-label="Stop reading" title="Stop">'
             '<span class="tts-stop-icon" aria-hidden="true"></span>'

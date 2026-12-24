@@ -502,6 +502,7 @@ def render_browser_bridge() -> None:
             );
             doc.body.dataset.bavatinoThemeToggleBound = 'true';
             const TTS_SPEED_STEPS = [0.75, 1, 1.25, 1.5, 1.75, 2];
+            const TTS_SEEK_SECONDS = 10;
             function readSavedTtsSpeed() {
                 const raw = Number(parentWin.localStorage.getItem('bavatino-tts-speed'));
                 return TTS_SPEED_STEPS.includes(raw) ? raw : 1;
@@ -609,6 +610,19 @@ def render_browser_bridge() -> None:
                 }, 3500);
                 ttsState.errorTimers.set(player, timer);
             }
+            function seekTts(deltaSeconds) {
+                if (!ttsState.audio) return;
+                const current = Number.isFinite(ttsState.audio.currentTime)
+                    ? ttsState.audio.currentTime : 0;
+                let next = Math.max(0, current + deltaSeconds);
+                if (
+                    Number.isFinite(ttsState.audio.duration)
+                    && ttsState.audio.duration > 0
+                ) {
+                    next = Math.min(ttsState.audio.duration, next);
+                }
+                ttsState.audio.currentTime = next;
+            }
             function ensureTtsControls() {
                 doc.querySelectorAll('.tts-player').forEach(player => {
                     const playBtn = player.querySelector('.tts-play-btn');
@@ -630,6 +644,32 @@ def render_browser_bridge() -> None:
                         speedBtn.textContent = label;
                         speedBtn.setAttribute('aria-label', `Voice speed ${label}`);
                     }
+                    let rewindBtn = controls.querySelector('.tts-rewind-btn')
+                        || player.querySelector('.tts-rewind-btn');
+                    if (!rewindBtn) {
+                        rewindBtn = doc.createElement('button');
+                        rewindBtn.type = 'button';
+                        rewindBtn.className = 'tts-rewind-btn';
+                        rewindBtn.title = 'Rewind 10 seconds';
+                        rewindBtn.setAttribute('aria-label', 'Rewind 10 seconds');
+                        const icon = doc.createElement('span');
+                        icon.className = 'tts-rewind-icon';
+                        icon.setAttribute('aria-hidden', 'true');
+                        rewindBtn.appendChild(icon);
+                    }
+                    let forwardBtn = controls.querySelector('.tts-forward-btn')
+                        || player.querySelector('.tts-forward-btn');
+                    if (!forwardBtn) {
+                        forwardBtn = doc.createElement('button');
+                        forwardBtn.type = 'button';
+                        forwardBtn.className = 'tts-forward-btn';
+                        forwardBtn.title = 'Forward 10 seconds';
+                        forwardBtn.setAttribute('aria-label', 'Forward 10 seconds');
+                        const icon = doc.createElement('span');
+                        icon.className = 'tts-forward-icon';
+                        icon.setAttribute('aria-hidden', 'true');
+                        forwardBtn.appendChild(icon);
+                    }
                     let stopBtn = controls.querySelector('.tts-stop-btn')
                         || player.querySelector('.tts-stop-btn');
                     if (!stopBtn) {
@@ -644,12 +684,16 @@ def render_browser_bridge() -> None:
                         stopBtn.appendChild(icon);
                     }
                     if (
-                        controls.children.length !== 3
+                        controls.children.length !== 5
                         || controls.children[0] !== speedBtn
-                        || controls.children[1] !== stopBtn
-                        || controls.children[2] !== playBtn
+                        || controls.children[1] !== rewindBtn
+                        || controls.children[2] !== forwardBtn
+                        || controls.children[3] !== stopBtn
+                        || controls.children[4] !== playBtn
                     ) {
                         controls.appendChild(speedBtn);
+                        controls.appendChild(rewindBtn);
+                        controls.appendChild(forwardBtn);
                         controls.appendChild(stopBtn);
                         controls.appendChild(playBtn);
                     }
@@ -707,6 +751,20 @@ def render_browser_bridge() -> None:
                 );
             }
             parentWin.__bavatinoTtsClickHandler = async (event) => {
+                const rewindBtn = event.target.closest?.('.tts-rewind-btn');
+                if (rewindBtn) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    seekTts(-TTS_SEEK_SECONDS);
+                    return;
+                }
+                const forwardBtn = event.target.closest?.('.tts-forward-btn');
+                if (forwardBtn) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    seekTts(TTS_SEEK_SECONDS);
+                    return;
+                }
                 const stopBtn = event.target.closest?.('.tts-stop-btn');
                 if (stopBtn) {
                     event.preventDefault();

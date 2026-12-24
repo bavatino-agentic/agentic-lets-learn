@@ -228,9 +228,13 @@ class ChatTTSHelperTests(unittest.TestCase):
         self.assertIn("<span>plain</span>", html)
         self.assertIn("tts-controls", html)
         self.assertIn("tts-play-btn", html)
+        self.assertIn("tts-rewind-btn", html)
+        self.assertIn("tts-forward-btn", html)
         self.assertIn("tts-stop-btn", html)
         self.assertIn("tts-speed-btn", html)
-        self.assertLess(html.index("tts-speed-btn"), html.index("tts-stop-btn"))
+        self.assertLess(html.index("tts-speed-btn"), html.index("tts-rewind-btn"))
+        self.assertLess(html.index("tts-rewind-btn"), html.index("tts-forward-btn"))
+        self.assertLess(html.index("tts-forward-btn"), html.index("tts-stop-btn"))
         self.assertLess(html.index("tts-stop-btn"), html.index("tts-play-btn"))
         self.assertIn(
             'data-tts-text="Say &quot;hello&quot; &amp; &lt;goodbye&gt;"',
