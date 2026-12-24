@@ -43,12 +43,12 @@ lets-learn/
 │   ├── api/                            <- FastAPI backend and chat storage
 │   └── frontend/                       <- Streamlit UI, styles, and assets
 │       ├── components/
-│       │   ├── chat.py                <- chat, composer, and async requests
-│       │   ├── sidebar.py             <- conversations and theme control
-│       │   ├── upload.py              <- OCR upload and approval popup
-│       │   ├── state.py               <- session and chat persistence
-│       │   └── ui.py                  <- shared assets and browser bridge
-│       └── index.py                   <- component composition entry point
+│       │   ├── chat.py                 <- chat, composer, and async requests
+│       │   ├── sidebar.py              <- conversations and theme control
+│       │   ├── upload.py               <- OCR upload and approval popup
+│       │   ├── state.py                <- session and chat persistence
+│       │   └── ui.py                   <- shared assets and browser bridge
+│       └── index.py                    <- component composition entry point
 ├── tests/
 ├── .env.example
 ├── main.py                             <- START HERE — runs everything
