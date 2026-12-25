@@ -1,6 +1,8 @@
 """Knowledge upload and approval popup."""
 
+import copy
 import getpass
+from html import escape
 
 import requests
 import streamlit as st
@@ -48,6 +50,39 @@ def _load_pending_imports() -> None:
         st.error("Unable to load the review queue.")
 
 
+def _remove_rejected_upload_results(rejected_items: list[dict]) -> None:
+    if not rejected_items:
+        return
+    rejected_ids = {
+        item.get("id") for item in rejected_items if item.get("id")
+    }
+    rejected_filenames = {
+        item.get("filename") for item in rejected_items if item.get("filename")
+    }
+    rejected_keys = {
+        item.get("record_key") for item in rejected_items if item.get("record_key")
+    }
+    existing = st.session_state.get("chat_upload_results", [])
+    if not existing:
+        return
+    kept: list[dict] = []
+    for entry in existing:
+        entry_id = entry.get("import_id")
+        if entry_id:
+            if entry_id in rejected_ids:
+                continue
+        elif (
+            entry.get("filename") in rejected_filenames
+            or (
+                entry.get("record_key")
+                and entry.get("record_key") in rejected_keys
+            )
+        ):
+            continue
+        kept.append(entry)
+    st.session_state.chat_upload_results = kept
+
+
 def _submit_review(import_id: str, decision: str, reviewer: str) -> None:
     review_reason = st.session_state.get("dataset_review_reason", "")
     try:
@@ -71,23 +106,20 @@ def _submit_review(import_id: str, decision: str, reviewer: str) -> None:
         return
     if response.ok:
         result = response.json()
-        st.session_state.upload_review_notice = {
-            "type": "warning" if result.get("warning") else "success",
-            "message": result.get("warning")
-            or (
-                "Record approved and indexed."
-                if decision == "approve"
-                else "Record rejected."
-            ),
-        }
+        current_pending = st.session_state.get("pending_dataset_imports", [])
+        reviewed_items = [
+            item for item in current_pending if item.get("id") == import_id
+        ]
         remaining = [
-            item
-            for item in st.session_state.get("pending_dataset_imports", [])
-            if item.get("id") != import_id
+            item for item in current_pending if item.get("id") != import_id
         ]
         st.session_state.pending_dataset_imports = remaining
         st.session_state.pop(f"extracted_record_{import_id}", None)
+        st.session_state.pop(_edit_state_key(import_id), None)
+        st.session_state.pop(_expander_open_key(import_id), None)
         st.session_state.pop("dataset_review_reason", None)
+        if decision == "reject":
+            _remove_rejected_upload_results(reviewed_items)
         if not remaining:
             st.session_state.chat_upload_results = []
             st.session_state.upload_file_nonce = (
@@ -95,6 +127,15 @@ def _submit_review(import_id: str, decision: str, reviewer: str) -> None:
             )
         if decision == "approve":
             _load_existing_categories.clear()
+        st.session_state.upload_review_notice = {
+            "type": "warning" if result.get("warning") else "success",
+            "message": result.get("warning")
+            or (
+                "Record approved and indexed."
+                if decision == "approve"
+                else "Record rejected and uploaded file removed."
+            ),
+        }
     else:
         try:
             detail = response.json().get("detail")
@@ -146,15 +187,21 @@ def _submit_batch_review(
     succeeded_ids = {item["import_id"] for item in results if item.get("ok")}
     failed_items = [item for item in results if not item.get("ok")]
 
+    current_pending = st.session_state.get("pending_dataset_imports", [])
+    reviewed_items = [
+        item for item in current_pending if item.get("id") in succeeded_ids
+    ]
     remaining = [
-        item
-        for item in st.session_state.get("pending_dataset_imports", [])
-        if item.get("id") not in succeeded_ids
+        item for item in current_pending if item.get("id") not in succeeded_ids
     ]
     st.session_state.pending_dataset_imports = remaining
     for import_id in succeeded_ids:
         st.session_state.pop(f"extracted_record_{import_id}", None)
+        st.session_state.pop(_edit_state_key(import_id), None)
+        st.session_state.pop(_expander_open_key(import_id), None)
     st.session_state.pop("dataset_review_reason", None)
+    if decision == "reject" and succeeded_ids:
+        _remove_rejected_upload_results(reviewed_items)
     if not remaining:
         st.session_state.chat_upload_results = []
         st.session_state.upload_file_nonce = (
@@ -185,9 +232,28 @@ def _submit_batch_review(
             "message": (
                 f"Approved and indexed {len(succeeded_ids)} record(s)."
                 if decision == "approve"
-                else f"Rejected {len(succeeded_ids)} record(s)."
+                else f"Rejected {len(succeeded_ids)} record(s) and removed uploaded file(s)."
             ),
         }
+
+
+def _build_extracting_status_html(
+    filename: str, index: int, total: int
+) -> str:
+    safe_name = escape(filename)
+    label = (
+        f"Extracting ({index}/{total}): {safe_name}"
+        if total > 1
+        else f"Extracting {safe_name}"
+    )
+    return (
+        '<div class="upload-extract-status" role="status" aria-live="polite">'
+        f'<span class="upload-extract-label">{label}</span>'
+        '<span class="upload-extract-dots" aria-hidden="true">'
+        "<span></span><span></span><span></span>"
+        "</span>"
+        "</div>"
+    )
 
 
 def _extract_uploaded_files(
@@ -200,12 +266,12 @@ def _extract_uploaded_files(
         progress_bar = st.progress(0.0) if total > 1 else None
         status_text = st.empty()
         for index, uploaded_file in enumerate(uploaded_files, start=1):
-            label = (
-                f"Extracting ({index}/{total}): {uploaded_file.name}..."
-                if total > 1
-                else f"Extracting {uploaded_file.name}..."
+            status_text.markdown(
+                _build_extracting_status_html(
+                    uploaded_file.name, index, total
+                ),
+                unsafe_allow_html=True,
             )
-            status_text.caption(label)
             try:
                 response = requests.post(
                     f"{API_URL}/datasets/imports",
@@ -233,15 +299,16 @@ def _extract_uploaded_files(
                 if response.ok:
                     staged = response.json()
                     succeeded = True
-                    results.append(
-                        {
-                            "filename": uploaded_file.name,
-                            "record_key": staged.get(
-                                "record_key", uploaded_file.name
-                            ),
-                            "changes": staged.get("changes", []),
-                        }
-                    )
+                    staged_entry = {
+                        "filename": uploaded_file.name,
+                        "record_key": staged.get(
+                            "record_key", uploaded_file.name
+                        ),
+                        "changes": staged.get("changes", []),
+                    }
+                    if staged.get("id"):
+                        staged_entry["import_id"] = staged["id"]
+                    results.append(staged_entry)
                 else:
                     try:
                         detail = response.json().get("detail")
@@ -268,7 +335,11 @@ def _extract_uploaded_files(
     return results
 
 
-def _render_staging_form() -> None:
+def _start_extraction() -> None:
+    st.session_state["upload_extraction_in_progress"] = True
+
+
+def _render_staging_form():
     with st.container(key="upload_staging_section"):
         existing_categories = _load_existing_categories()
         latest_category = st.session_state.get("latest_upload_category")
@@ -324,38 +395,393 @@ def _render_staging_form() -> None:
             if len(uploaded_files) > 1
             else "Extract"
         )
+        is_extracting = bool(
+            st.session_state.get("upload_extraction_in_progress")
+        )
         with st.container(key="upload_primary_actions"):
             extract_clicked = st.button(
                 extract_label,
-                disabled=not uploaded_files or not upload_category,
+                disabled=(
+                    is_extracting or not uploaded_files or not upload_category
+                ),
                 use_container_width=True,
                 key="stage_dataset_upload",
+                on_click=_start_extraction,
             )
             refresh_clicked = st.button(
                 "Refresh",
+                disabled=is_extracting,
                 use_container_width=True,
                 key="refresh_pending_reviews",
             )
         status_slot = st.empty()
-        if refresh_clicked:
-            _load_existing_categories.clear()
-            st.session_state.chat_upload_results = []
-            with status_slot:
-                _load_pending_imports()
-        if extract_clicked:
-            _extract_uploaded_files(
-                uploaded_files, upload_category, status_slot
+    return (
+        extract_clicked or is_extracting,
+        refresh_clicked,
+        uploaded_files,
+        upload_category,
+        status_slot,
+    )
+
+
+_MAX_EDIT_HISTORY = 50
+
+
+def _edit_state_key(import_id: str) -> str:
+    return f"extracted_edit_state_{import_id}"
+
+
+def _expander_open_key(import_id: str) -> str:
+    return f"extracted_record_open_{import_id}"
+
+
+def _normalize_extracted_dict(
+    extracted: dict, fallback_record_key: str = ""
+) -> dict:
+    raw = copy.deepcopy(extracted or {})
+    effective_raw = raw.get("effective_date")
+    effective_date = (
+        str(effective_raw).strip() if effective_raw not in (None, "") else None
+    )
+    sections: list[dict[str, str]] = []
+    for section in raw.get("sections") or []:
+        if isinstance(section, dict):
+            sections.append(
+                {
+                    "heading": str(section.get("heading") or ""),
+                    "content": str(section.get("content") or ""),
+                }
             )
-            st.rerun()
+    qa_pairs: list[dict[str, str]] = []
+    for pair in raw.get("qa_pairs") or []:
+        if isinstance(pair, dict):
+            qa_pairs.append(
+                {
+                    "question": str(pair.get("question") or ""),
+                    "answer": str(pair.get("answer") or ""),
+                }
+            )
+    return {
+        "record_key": str(raw.get("record_key") or fallback_record_key or ""),
+        "title": str(raw.get("title") or ""),
+        "category": str(raw.get("category") or ""),
+        "effective_date": effective_date,
+        "summary": str(raw.get("summary") or ""),
+        "sections": sections,
+        "qa_pairs": qa_pairs,
+    }
 
 
-def _render_extracted_record_details(selected: dict) -> None:
+def _enter_edit_mode(
+    import_id: str, extracted: dict, fallback_record_key: str = ""
+) -> None:
+    snapshot = _normalize_extracted_dict(extracted, fallback_record_key)
+    st.session_state[_expander_open_key(import_id)] = True
+    st.session_state[_edit_state_key(import_id)] = {
+        "editing": True,
+        "history": [snapshot],
+        "index": 0,
+        "version": 0,
+        "error": None,
+    }
+
+
+def _snapshot_from_widgets(
+    import_id: str, base_snapshot: dict, version: int
+) -> dict:
+    prefix = f"edit_{import_id}_v{version}"
+
+    def _read(suffix: str, fallback: str) -> str:
+        key = f"{prefix}_{suffix}"
+        if key in st.session_state:
+            return str(st.session_state[key] or "")
+        return fallback
+
+    effective_raw = _read(
+        "effective_date", base_snapshot.get("effective_date") or ""
+    ).strip()
+    sections = [
+        {
+            "heading": _read(f"sec_h_{i}", section.get("heading", "")),
+            "content": _read(f"sec_c_{i}", section.get("content", "")),
+        }
+        for i, section in enumerate(base_snapshot.get("sections", []))
+    ]
+    qa_pairs = [
+        {
+            "question": _read(f"qa_q_{i}", pair.get("question", "")),
+            "answer": _read(f"qa_a_{i}", pair.get("answer", "")),
+        }
+        for i, pair in enumerate(base_snapshot.get("qa_pairs", []))
+    ]
+    return {
+        "record_key": _read("record_key", base_snapshot.get("record_key", "")),
+        "title": _read("title", base_snapshot.get("title", "")),
+        "category": _read("category", base_snapshot.get("category", "")),
+        "effective_date": effective_raw or None,
+        "summary": _read("summary", base_snapshot.get("summary", "")),
+        "sections": sections,
+        "qa_pairs": qa_pairs,
+    }
+
+
+def _record_edit_snapshot(import_id: str) -> None:
+    state = st.session_state.get(_edit_state_key(import_id))
+    if not state or not state.get("editing"):
+        return
+    index = state["index"]
+    current = state["history"][index]
+    snapshot = _snapshot_from_widgets(import_id, current, state["version"])
+    if snapshot != current:
+        history = state["history"][: index + 1]
+        history.append(snapshot)
+        if len(history) > _MAX_EDIT_HISTORY:
+            history = history[-_MAX_EDIT_HISTORY:]
+        state["history"] = history
+        state["index"] = len(history) - 1
+        state["error"] = None
+
+
+def _undo_edit(import_id: str) -> None:
+    state = st.session_state.get(_edit_state_key(import_id))
+    if not state or not state.get("editing"):
+        return
+    _record_edit_snapshot(import_id)
+    if state["index"] > 0:
+        state["index"] -= 1
+        state["version"] += 1
+        state["error"] = None
+
+
+def _redo_edit(import_id: str) -> None:
+    state = st.session_state.get(_edit_state_key(import_id))
+    if not state or not state.get("editing"):
+        return
+    if state["index"] < len(state["history"]) - 1:
+        state["index"] += 1
+        state["version"] += 1
+        state["error"] = None
+
+
+def _cancel_edit(import_id: str) -> None:
+    st.session_state[_expander_open_key(import_id)] = True
+    st.session_state.pop(_edit_state_key(import_id), None)
+
+
+def _save_extracted_edit(import_id: str, reviewer: str) -> None:
+    state = st.session_state.get(_edit_state_key(import_id))
+    if not state or not state.get("editing"):
+        return
+    _record_edit_snapshot(import_id)
+    draft = state["history"][state["index"]]
+    title = draft.get("title", "").strip()
+    record_key = draft.get("record_key", "").strip()
+    category = draft.get("category", "").strip()
+    if not title or not record_key or not category:
+        state["error"] = "Title, Record, and Category are required."
+        return
+    cleaned_sections = [
+        {
+            "heading": s.get("heading", "").strip(),
+            "content": s.get("content", "").strip(),
+        }
+        for s in draft.get("sections", [])
+        if s.get("heading", "").strip() or s.get("content", "").strip()
+    ]
+    if not cleaned_sections or any(
+        not s["heading"] or not s["content"] for s in cleaned_sections
+    ):
+        state["error"] = (
+            "At least one section with both a heading and content is required."
+        )
+        return
+    cleaned_qa = [
+        {
+            "question": q.get("question", "").strip(),
+            "answer": q.get("answer", "").strip(),
+        }
+        for q in draft.get("qa_pairs", [])
+        if q.get("question", "").strip()
+    ]
+    effective_date = (draft.get("effective_date") or "").strip() or None
+    payload = {
+        "record_key": record_key,
+        "title": title,
+        "category": category,
+        "effective_date": effective_date,
+        "summary": draft.get("summary", "").strip(),
+        "sections": cleaned_sections,
+        "qa_pairs": cleaned_qa,
+    }
+    try:
+        response = requests.put(
+            f"{API_URL}/datasets/imports/{import_id}",
+            json={"extracted": payload, "editor": reviewer},
+            timeout=60,
+        )
+    except requests.RequestException as exc:
+        issue_logger.error(
+            "Dataset edit request failed: %s", type(exc).__name__
+        )
+        state["error"] = "Unable to save the edited record."
+        return
+    if not response.ok:
+        try:
+            detail = response.json().get("detail")
+        except (ValueError, AttributeError):
+            detail = None
+        state["error"] = detail or "Unable to save the edited record."
+        return
+
+    updated_import = response.json()
+    st.session_state["pending_dataset_imports"] = [
+        updated_import if item.get("id") == import_id else item
+        for item in st.session_state.get("pending_dataset_imports", [])
+    ]
+    st.session_state[_expander_open_key(import_id)] = True
+    st.session_state.pop(_edit_state_key(import_id), None)
+    st.session_state["upload_review_notice"] = {
+        "type": "success",
+        "message": "Extracted record updated.",
+    }
+
+
+def _render_extracted_record_details(selected: dict, reviewer: str = "") -> None:
+    import_id = selected["id"]
     extracted = selected["extracted"]
+    edit_state = st.session_state.get(_edit_state_key(import_id))
+    is_editing = bool(edit_state and edit_state.get("editing"))
+    active_reviewer = reviewer or getpass.getuser()
+
+    with st.container(key=f"extracted_edit_toolbar_{import_id}"):
+        if not is_editing:
+            st.button(
+                "Edit",
+                key=f"edit_extracted_{import_id}",
+                help="Edit extracted content",
+                on_click=_enter_edit_mode,
+                args=(import_id, extracted, selected.get("record_key", "")),
+            )
+        else:
+            st.markdown(
+                '<span class="extracted-edit-mode-marker" aria-hidden="true"></span>',
+                unsafe_allow_html=True,
+            )
+            st.button(
+                "↶",
+                key=f"undo_extracted_{import_id}",
+                help="Undo",
+                disabled=edit_state["index"] <= 0,
+                on_click=_undo_edit,
+                args=(import_id,),
+            )
+            st.button(
+                "↷",
+                key=f"redo_extracted_{import_id}",
+                help="Redo",
+                disabled=edit_state["index"] >= len(edit_state["history"]) - 1,
+                on_click=_redo_edit,
+                args=(import_id,),
+            )
+            st.button(
+                "Cancel",
+                key=f"cancel_extracted_{import_id}",
+                help="Cancel editing",
+                on_click=_cancel_edit,
+                args=(import_id,),
+            )
+            st.button(
+                "Save",
+                key=f"save_extracted_{import_id}",
+                help="Save changes",
+                on_click=_save_extracted_edit,
+                args=(import_id, active_reviewer),
+            )
+
     if selected.get("filename"):
-        file_url = f"{API_URL}/datasets/imports/{selected['id']}/file"
+        file_url = f"{API_URL}/datasets/imports/{import_id}/file"
         st.link_button(
             f"Open original file ({selected['filename']})", file_url
         )
+
+    if is_editing:
+        if edit_state.get("error"):
+            st.error(edit_state["error"])
+        draft = edit_state["history"][edit_state["index"]]
+        version = edit_state["version"]
+        prefix = f"edit_{import_id}_v{version}"
+        st.text_input(
+            "Title",
+            value=draft.get("title", ""),
+            key=f"{prefix}_title",
+            on_change=_record_edit_snapshot,
+            args=(import_id,),
+        )
+        st.text_input(
+            "Record",
+            value=draft.get("record_key", ""),
+            key=f"{prefix}_record_key",
+            on_change=_record_edit_snapshot,
+            args=(import_id,),
+        )
+        st.text_input(
+            "Category",
+            value=draft.get("category", ""),
+            key=f"{prefix}_category",
+            on_change=_record_edit_snapshot,
+            args=(import_id,),
+        )
+        st.text_input(
+            "Effective date",
+            value=draft.get("effective_date") or "",
+            key=f"{prefix}_effective_date",
+            on_change=_record_edit_snapshot,
+            args=(import_id,),
+        )
+        st.text_area(
+            "Summary",
+            value=draft.get("summary", ""),
+            height=90,
+            key=f"{prefix}_summary",
+            on_change=_record_edit_snapshot,
+            args=(import_id,),
+        )
+        for index, section in enumerate(draft.get("sections", [])):
+            st.text_input(
+                f"Section {index + 1} heading",
+                value=section.get("heading", ""),
+                key=f"{prefix}_sec_h_{index}",
+                on_change=_record_edit_snapshot,
+                args=(import_id,),
+            )
+            st.text_area(
+                f"Section {index + 1} content",
+                value=section.get("content", ""),
+                height=140,
+                key=f"{prefix}_sec_c_{index}",
+                on_change=_record_edit_snapshot,
+                args=(import_id,),
+            )
+        if draft.get("qa_pairs"):
+            st.markdown("**Questions and answers**")
+            for index, pair in enumerate(draft.get("qa_pairs", [])):
+                st.text_input(
+                    f"Question {index + 1}",
+                    value=pair.get("question", ""),
+                    key=f"{prefix}_qa_q_{index}",
+                    on_change=_record_edit_snapshot,
+                    args=(import_id,),
+                )
+                st.text_area(
+                    f"Answer {index + 1}",
+                    value=pair.get("answer", ""),
+                    height=90,
+                    key=f"{prefix}_qa_a_{index}",
+                    on_change=_record_edit_snapshot,
+                    args=(import_id,),
+                )
+        return
+
     st.markdown(f"**Title:** {extracted.get('title', '')}")
     record_name = selected.get("record_key") or extracted.get("record_key", "")
     if record_name:
@@ -395,13 +821,21 @@ def _render_review_queue(review_slot) -> None:
     reviewer = getpass.getuser()
     if len(ordered_imports) == 1:
         selected = ordered_imports[0]
+        is_editing = bool(
+            (st.session_state.get(_edit_state_key(selected["id"])) or {}).get(
+                "editing"
+            )
+        )
         with review_slot.container(key=f"upload_review_card_{selected['id']}"):
             with st.expander(
                 "Extracted record",
-                expanded=False,
+                expanded=is_editing
+                or bool(
+                    st.session_state.get(_expander_open_key(selected["id"]), False)
+                ),
                 key=f"extracted_record_{selected['id']}",
             ):
-                _render_extracted_record_details(selected)
+                _render_extracted_record_details(selected, reviewer)
             st.caption(f"Reviewing as **{reviewer}**")
             st.text_area(
                 "Review note",
@@ -412,6 +846,7 @@ def _render_review_queue(review_slot) -> None:
                 st.button(
                     "Approve",
                     type="primary",
+                    disabled=is_editing,
                     use_container_width=True,
                     key=f"approve_import_{selected['id']}",
                     on_click=_submit_review,
@@ -427,6 +862,10 @@ def _render_review_queue(review_slot) -> None:
         return
 
     import_ids = [item["id"] for item in ordered_imports]
+    any_editing = any(
+        (st.session_state.get(_edit_state_key(item["id"])) or {}).get("editing")
+        for item in ordered_imports
+    )
     with review_slot.container(key="upload_review_queue"):
         st.caption(
             f"{len(ordered_imports)} pending integrations · Reviewing as **{reviewer}**"
@@ -440,6 +879,7 @@ def _render_review_queue(review_slot) -> None:
             st.button(
                 f"Approve all ({len(ordered_imports)})",
                 type="primary",
+                disabled=any_editing,
                 use_container_width=True,
                 key="approve_all_imports",
                 on_click=_submit_batch_review,
@@ -453,6 +893,11 @@ def _render_review_queue(review_slot) -> None:
                 args=(import_ids, "reject", reviewer),
             )
         for item in ordered_imports:
+            item_editing = bool(
+                (st.session_state.get(_edit_state_key(item["id"])) or {}).get(
+                    "editing"
+                )
+            )
             with st.container(key=f"upload_review_card_{item['id']}"):
                 label = (
                     item.get("filename")
@@ -462,14 +907,18 @@ def _render_review_queue(review_slot) -> None:
                 )
                 with st.expander(
                     f"Extracted record — {label}",
-                    expanded=False,
+                    expanded=item_editing
+                    or bool(
+                        st.session_state.get(_expander_open_key(item["id"]), False)
+                    ),
                     key=f"extracted_record_{item['id']}",
                 ):
-                    _render_extracted_record_details(item)
+                    _render_extracted_record_details(item, reviewer)
                 with st.container(key=f"upload_review_actions_{item['id']}"):
                     st.button(
                         "Approve",
                         type="primary",
+                        disabled=item_editing,
                         use_container_width=True,
                         key=f"approve_import_{item['id']}",
                         on_click=_submit_review,
@@ -498,21 +947,17 @@ def render_upload_popup() -> None:
             help="Close knowledge uploads",
             type="secondary",
         ):
+            st.session_state["upload_extraction_in_progress"] = False
             st.session_state.knowledge_upload_open = False
             st.rerun()
-        st.markdown(
-            '<div class="knowledge-upload-drawer-subtitle">'
-            "Only approved records integrate into the data platform."
-            "</div>",
-            unsafe_allow_html=True,
-        )
         notice_slot = st.empty()
         if "pending_dataset_imports" not in st.session_state:
             _load_pending_imports()
         notice = st.session_state.pop("upload_review_notice", None)
         staged_results = st.session_state.get("chat_upload_results", [])
-        if notice or staged_results:
-            with notice_slot.container():
+        staged_errors = [item for item in staged_results if item.get("error")]
+        if notice or staged_errors:
+            with notice_slot.container(key="upload_drawer_notice"):
                 if notice:
                     if notice["type"] == "error":
                         st.error(notice["message"])
@@ -520,49 +965,40 @@ def render_upload_popup() -> None:
                         st.warning(notice["message"])
                     else:
                         st.success(notice["message"])
-                if len(staged_results) == 1:
-                    staged = staged_results[0]
-                    if staged.get("error"):
-                        st.error(f"{staged['filename']}: {staged['error']}")
-                    else:
-                        st.success(
-                            f"Staged {staged.get('record_key', staged.get('filename', 'record'))} "
-                            f"with {len(staged.get('changes', []))} field change(s)."
-                        )
-                elif len(staged_results) > 1:
-                    ok_items = [
-                        item for item in staged_results if not item.get("error")
-                    ]
-                    err_items = [
-                        item for item in staged_results if item.get("error")
-                    ]
-                    if ok_items and not err_items:
-                        total_changes = sum(
-                            len(item.get("changes", [])) for item in ok_items
-                        )
-                        names = ", ".join(
-                            item.get("record_key")
-                            or item.get("filename", "record")
-                            for item in ok_items
-                        )
-                        st.success(
-                            f"Staged {len(ok_items)} files "
-                            f"({total_changes} field change(s)): {names}"
-                        )
-                    elif ok_items and err_items:
-                        st.warning(
-                            f"Staged {len(ok_items)} of {len(staged_results)} files "
-                            f"({len(err_items)} failed)."
-                        )
-                        for item in err_items:
-                            st.error(f"{item['filename']}: {item['error']}")
-                    else:
-                        for item in err_items:
-                            st.error(f"{item['filename']}: {item['error']}")
+                for item in staged_errors:
+                    st.error(f"{item['filename']}: {item['error']}")
         else:
-            notice_slot.empty()
-        _render_staging_form()
+            notice_slot.markdown(
+                '<div class="knowledge-upload-drawer-subtitle">'
+                "Only approved documents integrate into the records."
+                "</div>",
+                unsafe_allow_html=True,
+            )
+        (
+            extract_clicked,
+            refresh_clicked,
+            uploaded_files,
+            upload_category,
+            status_slot,
+        ) = _render_staging_form()
         review_slot = st.empty()
+        if refresh_clicked:
+            _load_existing_categories.clear()
+            st.session_state.chat_upload_results = []
+            with status_slot:
+                _load_pending_imports()
+        if extract_clicked:
+            if uploaded_files and upload_category:
+                review_slot.empty()
+                try:
+                    _extract_uploaded_files(
+                        uploaded_files, upload_category, status_slot
+                    )
+                finally:
+                    st.session_state["upload_extraction_in_progress"] = False
+                st.rerun()
+            else:
+                st.session_state["upload_extraction_in_progress"] = False
         _render_review_queue(review_slot)
 
 

@@ -338,6 +338,133 @@ class ManualUploadOCRTests(unittest.TestCase):
         self.assertIn("CUSTOM USER 'hr'", first_messages[1]["content"])
         self.assertIn("CUSTOM RETRY", second_messages[1]["content"])
 
+    def test_category_prompt_learns_from_approved_records_and_preserves_custom_notes(self):
+        from src.agent.rag.prompts import (
+            _LEARNED_END,
+            _LEARNED_START,
+            load_extraction_prompt,
+        )
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            prompts_dir = root / "prompts"
+            store = ManualUploadStore(
+                root / "uploads.sqlite3",
+                root / "uploads",
+                root / "dataset",
+                root / "audit.jsonl",
+                prompts_dir=prompts_dir,
+            )
+            doc1 = ExtractedDatasetDocument.model_validate(
+                {
+                    "record_key": "DOCUMENT 01",
+                    "title": "Alpha Profile",
+                    "category": "acme-group",
+                    "effective_date": "2025-05-01",
+                    "summary": "Overview of Acme Group operations.",
+                    "sections": [
+                        {"heading": "1. Overview", "content": "Acme details."},
+                        {"heading": "2. Strategy", "content": "Acme strategy."},
+                    ],
+                    "qa_pairs": [],
+                }
+            )
+            imp1 = store.create_import("alpha.pdf", b"%PDF-1.4 a", doc1)
+            store.review(imp1["id"], "approve", "reviewer-1")
+
+            cat_prompt_path = prompts_dir / "acme-group" / "extraction.txt"
+            self.assertTrue(cat_prompt_path.is_file())
+            system, user_tpl, retry = load_extraction_prompt(
+                category="acme-group", prompts_dir=prompts_dir
+            )
+            self.assertTrue(system)
+            self.assertIn('learned from 1 approved "acme-group" record(s)', user_tpl)
+            self.assertIn("DOCUMENT 01", user_tpl)
+            self.assertIn("YYYY-MM-DD", user_tpl)
+            self.assertIn("qa_pairs: Keep as []", user_tpl)
+            self.assertTrue(retry)
+
+            # Simulate a manual note outside the learned markers
+            raw = cat_prompt_path.read_text(encoding="utf-8")
+            raw = raw.replace(
+                "[SYSTEM]\n", "[SYSTEM]\nCustom note: preserve me.\n", 1
+            )
+            cat_prompt_path.write_text(raw, encoding="utf-8")
+
+            # Approve a second record (with updated heading & matching prefix)
+            doc2 = ExtractedDatasetDocument.model_validate(
+                {
+                    "record_key": "DOCUMENT 02",
+                    "title": "Acme Mandate",
+                    "category": "acme-group",
+                    "effective_date": "2025-05-16",
+                    "summary": "Executive mandate for Acme expansion.",
+                    "sections": [
+                        {"heading": "1. Overview", "content": "Mandate body."},
+                        {"heading": "2. Mandate", "content": "Evaluation scope."},
+                    ],
+                    "qa_pairs": [],
+                }
+            )
+            imp2 = store.create_import("beta.pdf", b"%PDF-1.4 b", doc2)
+            store.review(imp2["id"], "approve", "reviewer-1")
+
+            updated_raw = cat_prompt_path.read_text(encoding="utf-8")
+            self.assertEqual(updated_raw.count(_LEARNED_START), 1)
+            self.assertEqual(updated_raw.count(_LEARNED_END), 1)
+            self.assertIn("Custom note: preserve me.", updated_raw)
+            self.assertIn('learned from 2 approved "acme-group" record(s)', updated_raw)
+            self.assertIn('"DOCUMENT <number>"', updated_raw)
+            self.assertIn("DOCUMENT 02", updated_raw)
+            self.assertIn("preserve numbered section headings", updated_raw)
+
+            # Fallback for unknown category uses base lets-learn prompt
+            _, fallback_user, _ = load_extraction_prompt(
+                category="no-such-category", prompts_dir=prompts_dir
+            )
+            self.assertNotIn("LEARNED_CATEGORY_GUIDANCE", fallback_user)
+
+            # extract_dataset_document passes category into load_extraction_prompt
+            gateway = Mock()
+            gateway.complete.return_value = SimpleNamespace(
+                choices=[
+                    SimpleNamespace(
+                        finish_reason="stop",
+                        message=SimpleNamespace(
+                            content=json.dumps(
+                                {
+                                    "record_key": "DOCUMENT 03",
+                                    "title": "Third",
+                                    "category": "acme-group",
+                                    "effective_date": "2025-06-01",
+                                    "summary": "Summary.",
+                                    "sections": [
+                                        {"heading": "1. Overview", "content": "Body."}
+                                    ],
+                                    "qa_pairs": [],
+                                }
+                            )
+                        ),
+                    )
+                ]
+            )
+            with patch(
+                "src.agent.ingestion.ocr.load_extraction_prompt",
+                wraps=lambda **kw: load_extraction_prompt(
+                    prompts_dir=prompts_dir, **kw
+                ),
+            ):
+                extract_dataset_document(
+                    gateway,
+                    "gamma.txt",
+                    "text/plain",
+                    b"Gamma body.",
+                    "acme-group",
+                )
+            sent_messages = gateway.complete.call_args.kwargs["messages"]
+            self.assertIn("Custom note: preserve me.", sent_messages[0]["content"])
+            self.assertIn('"DOCUMENT <number>"', sent_messages[1]["content"])
+
 
 class ManualUploadStoreTests(unittest.TestCase):
     def test_review_matches_record_reports_field_changes_and_promotes_document(self):
@@ -584,7 +711,19 @@ class ManualUploadStoreTests(unittest.TestCase):
             self.assertTrue(rejected_dir.is_dir())
             store.review(rejected["id"], "reject", "reviewer-1", "Outdated")
             self.assertFalse(rejected_dir.exists())
-            self.assertEqual(store.get_import(rejected["id"])["status"], "rejected")
+            rejected_record = store.get_import(rejected["id"])
+            self.assertEqual(rejected_record["status"], "rejected")
+            self.assertIsNone(rejected_record["file_url"])
+            self.assertIsNone(store.get_import_file(rejected["id"]))
+            conn = sqlite3.connect(root / "uploads.sqlite3")
+            try:
+                orig_path = conn.execute(
+                    "SELECT original_path FROM dataset_imports WHERE id = ?",
+                    (rejected["id"],),
+                ).fetchone()[0]
+            finally:
+                conn.close()
+            self.assertEqual(orig_path, "")
             self.assertTrue(
                 any(
                     ev["event"] == "rejected" and ev["import_id"] == rejected["id"]
@@ -763,6 +902,52 @@ class UploadReviewQueueTests(unittest.TestCase):
 
     def test_reject_clears_extracted_record_section(self):
         self._assert_clears_extracted_record("Reject")
+
+    def test_reject_single_pending_import_removes_correlative_upload_result(self):
+        from streamlit.testing.v1 import AppTest
+
+        imports = [
+            {**self._sample_imports()[0], "filename": "older.pdf"},
+            {**self._sample_imports()[1], "filename": "latest.pdf"},
+        ]
+        app = AppTest.from_function(self._run_review_app)
+        app.session_state["pending_dataset_imports"] = imports
+        app.session_state["chat_upload_results"] = [
+            {"import_id": "imp-1", "filename": "older.pdf", "changes": []},
+            {"import_id": "imp-2", "filename": "latest.pdf", "changes": []},
+        ]
+        with patch(
+            "src.frontend.components.upload._load_existing_categories",
+            return_value=["hr"],
+        ):
+            app.run()
+
+        ok_response = SimpleNamespace(ok=True, json=lambda: {})
+        with patch(
+            "src.frontend.components.upload._load_existing_categories",
+            return_value=["hr"],
+        ), patch(
+            "src.frontend.components.upload.requests.post", return_value=ok_response
+        ) as post:
+            next(
+                btn for btn in app.button if btn.key == "reject_import_imp-2"
+            ).click().run()
+
+        post.assert_called_once()
+        self.assertEqual(
+            [item["id"] for item in app.session_state["pending_dataset_imports"]],
+            ["imp-1"],
+        )
+        self.assertEqual(
+            app.session_state["chat_upload_results"],
+            [{"import_id": "imp-1", "filename": "older.pdf", "changes": []}],
+        )
+        self.assertTrue(
+            any(
+                "Record rejected and uploaded file removed." in msg.value
+                for msg in app.success
+            )
+        )
 
     def test_multi_pending_imports_review_single_keeps_remaining(self):
         from streamlit.testing.v1 import AppTest
@@ -984,6 +1169,335 @@ class UploadReviewQueueTests(unittest.TestCase):
         fake_st.file_uploader.assert_called_once()
         self.assertTrue(
             fake_st.file_uploader.call_args.kwargs.get("accept_multiple_files")
+        )
+
+    def test_extract_clears_review_slot_before_extracting(self):
+        from src.frontend.components import upload as upload_mod
+
+        events: list[str] = []
+        fake_notice_slot = Mock()
+        fake_status_slot = Mock()
+        fake_review_slot = Mock()
+        fake_review_slot.empty.side_effect = lambda: events.append("review_empty")
+        fake_review_slot.caption.side_effect = lambda msg: events.append(f"caption:{msg}")
+
+        fake_st = Mock()
+        fake_st.session_state = {"pending_dataset_imports": []}
+        fake_st.container.return_value.__enter__ = Mock(return_value=None)
+        fake_st.container.return_value.__exit__ = Mock(return_value=False)
+        fake_st.button.return_value = False
+        fake_st.empty.side_effect = [fake_notice_slot, fake_review_slot]
+
+        def _fake_rerun():
+            events.append("rerun")
+            raise RuntimeError("rerun-called")
+
+        fake_st.rerun.side_effect = _fake_rerun
+        uploaded_files = [SimpleNamespace(name="doc.pdf")]
+
+        with patch.object(upload_mod, "st", fake_st), patch.object(
+            upload_mod,
+            "_render_staging_form",
+            return_value=(True, False, uploaded_files, "hr", fake_status_slot),
+        ), patch.object(
+            upload_mod,
+            "_extract_uploaded_files",
+            side_effect=lambda *args: events.append("extract"),
+        ) as extract_mock:
+            with self.assertRaisesRegex(RuntimeError, "rerun-called"):
+                upload_mod.render_upload_popup()
+
+        extract_mock.assert_called_once_with(uploaded_files, "hr", fake_status_slot)
+        self.assertEqual(events, ["review_empty", "extract", "rerun"])
+
+    def test_build_extracting_status_html_escapes_filename_and_is_single_line(self):
+        from src.frontend.components import upload as upload_mod
+
+        single_html = upload_mod._build_extracting_status_html(
+            'report <"1">.pdf', 1, 1
+        )
+        self.assertNotIn("\n", single_html)
+        self.assertIn("upload-extract-status", single_html)
+        self.assertIn("upload-extract-label", single_html)
+        self.assertIn("upload-extract-dots", single_html)
+        self.assertNotIn("upload-extract-spinner", single_html)
+        self.assertNotIn("upload-extract-bar", single_html)
+        self.assertIn("Extracting report &lt;&quot;1&quot;&gt;.pdf", single_html)
+
+        multi_html = upload_mod._build_extracting_status_html("part2.pdf", 2, 3)
+        self.assertNotIn("\n", multi_html)
+        self.assertIn("Extracting (2/3): part2.pdf", multi_html)
+
+    def test_extract_disables_extract_and_refresh_buttons_while_extracting(self):
+        from src.frontend.components import upload as upload_mod
+
+        fake_st = Mock()
+        fake_st.session_state = {
+            "pending_dataset_imports": [],
+            "upload_extraction_in_progress": True,
+        }
+        fake_st.selectbox.return_value = "hr"
+        fake_st.file_uploader.return_value = [SimpleNamespace(name="doc.pdf")]
+        fake_st.button.return_value = False
+        fake_st.container.return_value.__enter__ = Mock(return_value=None)
+        fake_st.container.return_value.__exit__ = Mock(return_value=False)
+
+        with patch.object(upload_mod, "st", fake_st), patch.object(
+            upload_mod, "_load_existing_categories", return_value=["hr"]
+        ):
+            (
+                should_extract,
+                _refresh_clicked,
+                _files,
+                _category,
+                _status_slot,
+            ) = upload_mod._render_staging_form()
+
+        self.assertTrue(should_extract)
+        button_calls = {
+            call.kwargs["key"]: call.kwargs
+            for call in fake_st.button.call_args_list
+        }
+        self.assertTrue(button_calls["stage_dataset_upload"]["disabled"])
+        self.assertIs(
+            button_calls["stage_dataset_upload"]["on_click"],
+            upload_mod._start_extraction,
+        )
+        self.assertTrue(button_calls["refresh_pending_reviews"]["disabled"])
+
+        fake_st2 = Mock()
+        fake_st2.session_state = {
+            "pending_dataset_imports": [],
+            "upload_extraction_in_progress": True,
+        }
+        fake_st2.container.return_value.__enter__ = Mock(return_value=None)
+        fake_st2.container.return_value.__exit__ = Mock(return_value=False)
+        fake_st2.button.return_value = False
+        fake_st2.empty.side_effect = [Mock(), Mock()]
+
+        with patch.object(upload_mod, "st", fake_st2), patch.object(
+            upload_mod,
+            "_render_staging_form",
+            return_value=(
+                True,
+                False,
+                [SimpleNamespace(name="doc.pdf")],
+                "hr",
+                Mock(),
+            ),
+        ), patch.object(
+            upload_mod,
+            "_extract_uploaded_files",
+            side_effect=RuntimeError("boom"),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "boom"):
+                upload_mod.render_upload_popup()
+
+        self.assertFalse(fake_st2.session_state["upload_extraction_in_progress"])
+
+    def test_upload_popup_hides_staged_success_banner_but_shows_errors(self):
+        from streamlit.testing.v1 import AppTest
+
+        app = AppTest.from_function(self._run_review_app)
+        app.session_state["pending_dataset_imports"] = self._sample_imports()[:1]
+        app.session_state["chat_upload_results"] = [
+            {"filename": "ok.pdf", "record_key": "DOC-1", "changes": [{"field": "title"}]},
+            {"filename": "bad.pdf", "error": "Extraction failed"},
+        ]
+        with patch(
+            "src.frontend.components.upload._load_existing_categories",
+            return_value=["hr"],
+        ):
+            app.run()
+
+        self.assertFalse(
+            any("Staged " in msg.value for msg in app.success)
+        )
+        self.assertFalse(
+            any("Staged " in msg.value for msg in app.warning)
+        )
+        self.assertTrue(
+            any("bad.pdf: Extraction failed" in msg.value for msg in app.error)
+        )
+        self.assertFalse(
+            any(
+                "Only approved documents integrate into the records." in md.value
+                for md in app.markdown
+            )
+        )
+
+    def test_extracted_record_edit_undo_redo_and_save(self):
+        from streamlit.testing.v1 import AppTest
+
+        sample = {
+            **self._sample_imports()[1],
+            "record_key": "DOC-2",
+            "extracted": {
+                **self._sample_imports()[1]["extracted"],
+                "record_key": "DOC-2",
+                "sections": [{"heading": "Overview", "content": "Details."}],
+            },
+        }
+        app = AppTest.from_function(self._run_review_app)
+        app.session_state["pending_dataset_imports"] = [sample]
+        with patch(
+            "src.frontend.components.upload._load_existing_categories",
+            return_value=["hr"],
+        ):
+            app.run()
+
+        # Enter edit mode
+        with patch(
+            "src.frontend.components.upload._load_existing_categories",
+            return_value=["hr"],
+        ):
+            next(
+                btn for btn in app.button if btn.key == "edit_extracted_imp-2"
+            ).click().run()
+
+        undo_btn = next(
+            btn for btn in app.button if btn.key == "undo_extracted_imp-2"
+        )
+        redo_btn = next(
+            btn for btn in app.button if btn.key == "redo_extracted_imp-2"
+        )
+        approve_btn = next(
+            btn for btn in app.button if btn.key == "approve_import_imp-2"
+        )
+        self.assertTrue(undo_btn.disabled)
+        self.assertTrue(redo_btn.disabled)
+        self.assertTrue(approve_btn.disabled)
+
+        # Modify Title
+        with patch(
+            "src.frontend.components.upload._load_existing_categories",
+            return_value=["hr"],
+        ):
+            next(
+                inp for inp in app.text_input if inp.key.endswith("_title")
+            ).input("Edited Title").run()
+
+        undo_btn = next(
+            btn for btn in app.button if btn.key == "undo_extracted_imp-2"
+        )
+        self.assertFalse(undo_btn.disabled)
+
+        # Undo restores original title and enables Redo
+        with patch(
+            "src.frontend.components.upload._load_existing_categories",
+            return_value=["hr"],
+        ):
+            undo_btn.click().run()
+
+        self.assertEqual(
+            next(
+                inp for inp in app.text_input if inp.key.endswith("_title")
+            ).value,
+            sample["extracted"]["title"],
+        )
+        redo_btn = next(
+            btn for btn in app.button if btn.key == "redo_extracted_imp-2"
+        )
+        self.assertFalse(redo_btn.disabled)
+
+        # Redo reapplies Edited Title
+        with patch(
+            "src.frontend.components.upload._load_existing_categories",
+            return_value=["hr"],
+        ):
+            redo_btn.click().run()
+
+        self.assertEqual(
+            next(
+                inp for inp in app.text_input if inp.key.endswith("_title")
+            ).value,
+            "Edited Title",
+        )
+
+        # Save calls PUT and updates pending_dataset_imports
+        updated_import = {
+            **sample,
+            "extracted": {**sample["extracted"], "title": "Edited Title"},
+        }
+        put_response = SimpleNamespace(ok=True, json=lambda: updated_import)
+        with patch(
+            "src.frontend.components.upload._load_existing_categories",
+            return_value=["hr"],
+        ), patch(
+            "src.frontend.components.upload.requests.put",
+            return_value=put_response,
+        ) as put_mock:
+            next(
+                btn for btn in app.button if btn.key == "save_extracted_imp-2"
+            ).click().run()
+
+        put_mock.assert_called_once()
+        self.assertEqual(
+            put_mock.call_args.kwargs["json"]["extracted"]["title"],
+            "Edited Title",
+        )
+        self.assertEqual(
+            app.session_state["pending_dataset_imports"][0]["extracted"]["title"],
+            "Edited Title",
+        )
+        self.assertNotIn("extracted_edit_state_imp-2", app.session_state)
+        self.assertTrue(app.session_state["extracted_record_open_imp-2"])
+        button_keys = {btn.key for btn in app.button}
+        self.assertIn("edit_extracted_imp-2", button_keys)
+        self.assertNotIn("undo_extracted_imp-2", button_keys)
+        self.assertNotIn("redo_extracted_imp-2", button_keys)
+        self.assertNotIn("cancel_extracted_imp-2", button_keys)
+        self.assertNotIn("save_extracted_imp-2", button_keys)
+        self.assertFalse(
+            next(btn for btn in app.button if btn.key == "approve_import_imp-2").disabled
+        )
+        self.assertTrue(
+            any("Extracted record updated." in msg.value for msg in app.success)
+        )
+        self.assertFalse(
+            any(
+                "Only approved documents integrate into the records." in md.value
+                for md in app.markdown
+            )
+        )
+
+        # Re-enter edit mode, change Title, then Cancel returns to view mode
+        with patch(
+            "src.frontend.components.upload._load_existing_categories",
+            return_value=["hr"],
+        ):
+            next(
+                btn for btn in app.button if btn.key == "edit_extracted_imp-2"
+            ).click().run()
+        with patch(
+            "src.frontend.components.upload._load_existing_categories",
+            return_value=["hr"],
+        ):
+            next(
+                inp for inp in app.text_input if inp.key.endswith("_title")
+            ).input("Discarded Title").run()
+        with patch(
+            "src.frontend.components.upload._load_existing_categories",
+            return_value=["hr"],
+        ):
+            next(
+                btn for btn in app.button if btn.key == "cancel_extracted_imp-2"
+            ).click().run()
+
+        self.assertNotIn("extracted_edit_state_imp-2", app.session_state)
+        self.assertTrue(app.session_state["extracted_record_open_imp-2"])
+        button_keys = {btn.key for btn in app.button}
+        self.assertIn("edit_extracted_imp-2", button_keys)
+        self.assertNotIn("save_extracted_imp-2", button_keys)
+        self.assertEqual(
+            app.session_state["pending_dataset_imports"][0]["extracted"]["title"],
+            "Edited Title",
+        )
+        self.assertTrue(
+            any(
+                "Only approved documents integrate into the records." in md.value
+                for md in app.markdown
+            )
         )
 
 
@@ -1597,6 +2111,71 @@ class MultiFileUploadApiTests(unittest.TestCase):
             self.assertFalse(payload["results"][2]["ok"])
             self.assertEqual(payload["results"][2]["status_code"], 409)
             self.assertIn("already exists", payload["results"][2]["error"])
+
+    def test_update_extracted_endpoint_edits_pending_import_and_approves_edited_content(self):
+        from fastapi.testclient import TestClient
+        from src.api import conn as api_conn
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            store = ManualUploadStore(
+                root / "uploads.sqlite3",
+                root / "uploads",
+                root / "dataset",
+                root / "audit.jsonl",
+            )
+            staged = store.create_import(
+                "policy.txt", b"original", self._doc("REC-1", "Original Title")
+            )
+            updated_extracted = {
+                **staged["extracted"],
+                "title": "Updated Title",
+                "summary": "Updated summary text.",
+                "sections": [
+                    {"heading": "Overview", "content": "Updated section content."}
+                ],
+            }
+            with patch.object(api_conn, "upload_store", store):
+                client = TestClient(api_conn.app)
+                missing_resp = client.put(
+                    "/datasets/imports/does-not-exist",
+                    json={"extracted": updated_extracted, "editor": "alice"},
+                )
+                self.assertEqual(missing_resp.status_code, 404)
+
+                put_resp = client.put(
+                    f"/datasets/imports/{staged['id']}",
+                    json={"extracted": updated_extracted, "editor": "alice"},
+                )
+                self.assertEqual(put_resp.status_code, 200)
+                saved = put_resp.json()
+                self.assertEqual(saved["extracted"]["title"], "Updated Title")
+                self.assertEqual(
+                    saved["extracted"]["summary"], "Updated summary text."
+                )
+                self.assertTrue(
+                    any(
+                        ev["event"] == "edited"
+                        and ev["import_id"] == staged["id"]
+                        and ev["actor"] == "alice"
+                        for ev in store.list_audit_events()
+                    )
+                )
+
+                store.review(staged["id"], "approve", "reviewer-1")
+                category_slug = saved["extracted"]["category"]
+                dataset_text = (
+                    root / "dataset" / "record" / category_slug / "policy.txt"
+                ).read_text(encoding="utf-8")
+                self.assertIn("# Updated Title", dataset_text)
+                self.assertIn("Updated summary text.", dataset_text)
+                self.assertIn("Updated section content.", dataset_text)
+
+                conflict_resp = client.put(
+                    f"/datasets/imports/{staged['id']}",
+                    json={"extracted": updated_extracted, "editor": "alice"},
+                )
+                self.assertEqual(conflict_resp.status_code, 409)
 
 
 if __name__ == "__main__":

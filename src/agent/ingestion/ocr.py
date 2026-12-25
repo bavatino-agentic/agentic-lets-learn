@@ -290,7 +290,9 @@ def extract_dataset_document(
     category: str,
 ) -> ExtractedDatasetDocument:
     """Extract a document into structured body sections and Q&A pairs."""
-    system_prompt, user_prompt_template, retry_reminder = load_extraction_prompt()
+    system_prompt, user_prompt_template, retry_reminder = load_extraction_prompt(
+        category=category
+    )
     prompt = user_prompt_template.replace("{category}", repr(category))
     if media_type in TEXT_MEDIA_TYPES or filename.lower().endswith(
         (".txt", ".csv", ".md")

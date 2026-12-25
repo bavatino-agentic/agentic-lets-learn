@@ -68,7 +68,7 @@ API_URL        = f"http://localhost:{API_PORT}"
 FRONTEND_URL   = f"http://localhost:{STREAMLIT_PORT}"
 
 print("\n" +"=" * 55)
-print("  Let's Learn - Agentic Learning Platform")
+print("  Let's Cook - Agentic Data Platform")
 print("=" * 55 + "\n")
 
 _child_processes: list[subprocess.Popen] = []

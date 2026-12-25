@@ -20,6 +20,7 @@ from src.agent.issue_logging import get_issue_logger
 from src.agent.feedback.review import queue_for_review
 from src.agent.observability.queries import log_query
 from src.agent.ingestion import ManualUploadStore, extract_dataset_document
+from src.agent.ingestion.ocr import ExtractedDatasetDocument
 from src.agent.rag_engine import get_engine
 from src.agent.settings import PROMPT_VERSION, REVIEW_FILE
 from src.api import tts_service
@@ -117,6 +118,11 @@ class BatchImportReviewRequest(BaseModel):
     decision: str = Field(pattern="^(approve|reject)$")
     reviewer: str = Field(min_length=1, max_length=200)
     reason: str = Field(default="", max_length=2000)
+
+
+class UpdateImportExtractedRequest(BaseModel):
+    extracted: ExtractedDatasetDocument
+    editor: str = Field(default="reviewer", min_length=1, max_length=120)
 
 
 class TTSRequest(BaseModel):
@@ -487,6 +493,27 @@ def get_dataset_import(import_id: str):
     if result is None:
         raise HTTPException(status_code=404, detail="Dataset import not found.")
     return result
+
+
+@app.put(
+    "/datasets/imports/{import_id}",
+    summary="Update extracted content of a pending dataset import",
+)
+def update_dataset_import_extracted(
+    import_id: str, request: UpdateImportExtractedRequest
+):
+    normalized_category = _normalize_upload_category(request.extracted.category)
+    updated_doc = request.extracted.model_copy(
+        update={"category": normalized_category}
+    )
+    try:
+        return upload_store.update_extracted(
+            import_id, updated_doc, request.editor
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Dataset import not found.") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 @app.get(

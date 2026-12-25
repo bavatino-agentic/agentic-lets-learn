@@ -14,13 +14,21 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterator
 
+from src.agent.issue_logging import get_issue_logger
 from src.agent.ingestion.ocr import ExtractedDatasetDocument
+from src.agent.rag.prompts import (
+    category_extraction_prompt_path,
+    upsert_category_extraction_prompt,
+)
 from src.agent.settings import (
     DATASET_DIR,
+    PROMPTS_DIR,
     UPLOAD_AUDIT_FILE,
     UPLOAD_DB_PATH,
     UPLOAD_DIR,
 )
+
+issue_logger = get_issue_logger()
 
 _OPEN_FILE_EXPLICIT_PATTERN = re.compile(
     r"^(?:please\s+|can you\s+|could you\s+)?"
@@ -74,11 +82,18 @@ class ManualUploadStore:
         upload_dir: Path = UPLOAD_DIR,
         dataset_dir: Path = DATASET_DIR,
         audit_file: Path = UPLOAD_AUDIT_FILE,
+        prompts_dir: Path | None = None,
     ):
         self.database_path = Path(database_path)
         self.upload_dir = Path(upload_dir)
         self.dataset_dir = Path(dataset_dir)
         self.audit_file = Path(audit_file)
+        if prompts_dir is not None:
+            self.prompts_dir = Path(prompts_dir)
+        elif self.dataset_dir.resolve() == DATASET_DIR.resolve():
+            self.prompts_dir = Path(PROMPTS_DIR)
+        else:
+            self.prompts_dir = self.dataset_dir.parent / "prompts"
         self.initialize()
 
     def initialize(self) -> None:
@@ -139,6 +154,67 @@ class ManualUploadStore:
             )
             self._backfill_file_links(connection)
             self._migrate_approved_filenames(connection)
+        try:
+            self.sync_missing_category_prompts()
+        except Exception as exc:
+            issue_logger.warning(
+                "Category prompt sync skipped during initialization: %s",
+                type(exc).__name__,
+            )
+
+    def list_approved_documents(self, category: str) -> list[dict]:
+        target_slug = (category or "").strip().casefold()
+        if not target_slug:
+            return []
+        with self._connect() as connection:
+            rows = connection.execute(
+                "SELECT document_json FROM approved_dataset_records ORDER BY approved_at ASC"
+            ).fetchall()
+        docs: list[dict] = []
+        for row in rows:
+            try:
+                doc = json.loads(row["document_json"])
+            except (TypeError, ValueError):
+                continue
+            if str(doc.get("category") or "").strip().casefold() == target_slug:
+                docs.append(doc)
+        return docs
+
+    def sync_category_prompt(self, category: str) -> Path | None:
+        docs = self.list_approved_documents(category)
+        if not docs:
+            return None
+        return upsert_category_extraction_prompt(
+            category, docs, prompts_dir=self.prompts_dir
+        )
+
+    def sync_missing_category_prompts(self) -> list[Path]:
+        with self._connect() as connection:
+            rows = connection.execute(
+                "SELECT document_json FROM approved_dataset_records ORDER BY approved_at ASC"
+            ).fetchall()
+        grouped: dict[str, list[dict]] = {}
+        for row in rows:
+            try:
+                doc = json.loads(row["document_json"])
+            except (TypeError, ValueError):
+                continue
+            slug = str(doc.get("category") or "").strip().casefold()
+            if not slug:
+                continue
+            grouped.setdefault(slug, []).append(doc)
+
+        created: list[Path] = []
+        for slug, docs in grouped.items():
+            path = category_extraction_prompt_path(slug, prompts_dir=self.prompts_dir)
+            if path is None or path.is_file():
+                continue
+            updated = upsert_category_extraction_prompt(
+                slug, docs, prompts_dir=self.prompts_dir
+            )
+            if updated is not None:
+                created.append(updated)
+        return created
 
     @staticmethod
     def _ensure_column(
@@ -292,7 +368,7 @@ class ManualUploadStore:
                 if row
                 else None
             )
-        if not row:
+        if not row or row["status"] == "rejected":
             return None
         resolved_path = self._resolve_upload_path(
             row["id"], row["filename"], row["original_path"]
@@ -457,6 +533,61 @@ class ManualUploadStore:
         matches = self.find_uploaded_files(query)
         return matches[0] if matches else None
 
+    def update_extracted(
+        self,
+        import_id: str,
+        document: ExtractedDatasetDocument | dict,
+        editor: str = "reviewer",
+    ) -> dict:
+        validated = (
+            document
+            if isinstance(document, ExtractedDatasetDocument)
+            else ExtractedDatasetDocument.model_validate(document)
+        )
+        editor = re.sub(r"\s+", " ", editor).strip() or "reviewer"
+        extracted = validated.model_dump(mode="json")
+
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT * FROM dataset_imports WHERE id = ?", (import_id,)
+            ).fetchone()
+            if not row:
+                raise KeyError(import_id)
+            if row["status"] != "pending":
+                raise ValueError(f"Import is already {row['status']}")
+
+            approved_row = connection.execute(
+                "SELECT document_json FROM approved_dataset_records WHERE record_key = ?",
+                (validated.record_key,),
+            ).fetchone()
+            current = json.loads(approved_row["document_json"]) if approved_row else None
+            changes = diff_records(current, extracted)
+            connection.execute(
+                """
+                UPDATE dataset_imports
+                SET record_key = ?, extracted_json = ?, current_json = ?, changes_json = ?
+                WHERE id = ?
+                """,
+                (
+                    validated.record_key,
+                    json.dumps(extracted, ensure_ascii=False),
+                    json.dumps(current, ensure_ascii=False) if current else None,
+                    json.dumps(changes, ensure_ascii=False),
+                    import_id,
+                ),
+            )
+            self._audit_locked(
+                connection,
+                import_id,
+                "edited",
+                editor,
+                {
+                    "record_key": validated.record_key,
+                    "change_count": len(changes),
+                },
+            )
+        return self.get_import(import_id)
+
     def review(
         self,
         import_id: str,
@@ -470,6 +601,7 @@ class ManualUploadStore:
         if not reviewer:
             raise ValueError("reviewer is required")
 
+        approved_category: str | None = None
         cleanup_targets: list[tuple[str, str | None]] = []
         with self._connect() as connection:
             row = connection.execute(
@@ -482,6 +614,15 @@ class ManualUploadStore:
                     decision == "approve" and row["status"] == "approved"
                 ) or (decision == "reject" and row["status"] == "rejected")
                 if matching_decision:
+                    if decision == "reject":
+                        if row["original_path"] or (self.upload_dir / row["id"]).exists():
+                            self._remove_upload_artifact(row["id"], row["original_path"])
+                        if row["original_path"]:
+                            connection.execute(
+                                "UPDATE dataset_imports SET original_path = '' WHERE id = ?",
+                                (import_id,),
+                            )
+                        return self.get_import(import_id)
                     return self._serialize_import(row)
                 raise ValueError(f"Import is already {row['status']}")
 
@@ -489,6 +630,7 @@ class ManualUploadStore:
             output_path = None
             if decision == "approve":
                 document = json.loads(row["extracted_json"])
+                approved_category = document.get("category")
                 resolved_media_type = _guess_media_type(
                     row["filename"], row["media_type"]
                 )
@@ -564,14 +706,25 @@ class ManualUploadStore:
                 cleanup_targets.append((row["id"], row["original_path"]))
 
             status = "approved" if decision == "approve" else "rejected"
-            connection.execute(
-                """
-                UPDATE dataset_imports
-                SET status = ?, reviewed_at = ?, reviewer = ?, review_reason = ?
-                WHERE id = ?
-                """,
-                (status, reviewed_at, reviewer, reason.strip(), import_id),
-            )
+            if decision == "reject":
+                connection.execute(
+                    """
+                    UPDATE dataset_imports
+                    SET status = ?, reviewed_at = ?, reviewer = ?, review_reason = ?,
+                        original_path = ''
+                    WHERE id = ?
+                    """,
+                    (status, reviewed_at, reviewer, reason.strip(), import_id),
+                )
+            else:
+                connection.execute(
+                    """
+                    UPDATE dataset_imports
+                    SET status = ?, reviewed_at = ?, reviewer = ?, review_reason = ?
+                    WHERE id = ?
+                    """,
+                    (status, reviewed_at, reviewer, reason.strip(), import_id),
+                )
             self._audit_locked(
                 connection,
                 import_id,
@@ -598,6 +751,15 @@ class ManualUploadStore:
                     ).fetchone()
                     if not still_active:
                         self._remove_upload_artifact(target_id, target_path)
+        if decision == "approve" and approved_category:
+            try:
+                self.sync_category_prompt(approved_category)
+            except Exception as exc:
+                issue_logger.warning(
+                    "Category prompt update failed for %s: %s",
+                    approved_category,
+                    type(exc).__name__,
+                )
         return self.get_import(import_id)
 
     def compact_storage(self) -> dict:
@@ -845,7 +1007,11 @@ class ManualUploadStore:
             "id": row["id"],
             "filename": row["filename"],
             "media_type": _guess_media_type(row["filename"], row["media_type"]),
-            "file_url": f"/datasets/imports/{row['id']}/file",
+            "file_url": (
+                None
+                if row["status"] == "rejected"
+                else f"/datasets/imports/{row['id']}/file"
+            ),
             "content_sha256": row["content_sha256"],
             "record_key": row["record_key"],
             "extracted": json.loads(row["extracted_json"]),
