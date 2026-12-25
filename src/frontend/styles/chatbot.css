@@ -400,6 +400,7 @@ body:has([data-testid="stSidebar"][aria-expanded="false"]) [data-testid="stStatu
 [data-testid="stSidebar"] .st-key-new_chat button [data-testid="stMarkdownContainer"] p::before,
 [data-testid="stSidebar"] [data-testid="stTextInput"] [data-baseweb="input"]::before,
 [data-testid="stChatInputSubmitButton"]::before,
+[class*="st-key-sug_"] button::before,
 [data-testid="stSidebarCollapsedControl"] button::before,
 [data-testid="stExpandSidebarButton"] button::before,
 [data-testid="stExpandSidebarButton"]::before,
@@ -1661,10 +1662,12 @@ body[data-theme="dark"] .brand-logo-dark {
     text-transform: uppercase;
 }
 
-.welcome-eyebrow::before {
+.welcome-eyebrow::before,
+.welcome-eyebrow::after {
     content: "";
     width: 26px;
     height: 2px;
+    flex: 0 0 auto;
     background: linear-gradient(90deg, var(--brand-purple), var(--brand-cyan));
 }
 
@@ -1736,13 +1739,17 @@ body[data-theme="dark"] .brand-logo-dark {
 }
 
 [class*="st-key-sug_"] button::before {
-    content: "↗";
+    content: "";
+    display: block;
+    width: 15px;
+    height: 15px;
+    flex: 0 0 auto;
     order: -1;
     margin-right: 8px;
     margin-left: 0;
-    color: var(--brand-purple);
-    font-size: 14px;
-    line-height: 1;
+    background: var(--brand-purple);
+    -webkit-mask-image: var(--icon-send);
+    mask-image: var(--icon-send);
     transition: transform 160ms ease, opacity 160ms ease;
 }
 
