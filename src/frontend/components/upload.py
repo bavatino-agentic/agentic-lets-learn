@@ -3,6 +3,9 @@
 import copy
 import getpass
 from html import escape
+import math
+import threading
+import time
 
 import requests
 import streamlit as st
@@ -256,6 +259,52 @@ def _build_extracting_status_html(
     )
 
 
+_EXTRACT_PROGRESS_POLL_SECONDS = 0.25
+
+
+def _post_upload_with_progress(
+    *,
+    filename: str,
+    payload: bytes,
+    mime_type: str,
+    upload_category: str,
+    progress_bar,
+    index: int,
+    total: int,
+):
+    outcome: dict = {}
+    done = threading.Event()
+    started_at = time.monotonic()
+
+    def _run() -> None:
+        try:
+            outcome["response"] = requests.post(
+                f"{API_URL}/datasets/imports",
+                files={"file": (filename, payload, mime_type)},
+                data={"category": upload_category},
+                timeout=180,
+            )
+        except BaseException as exc:  # pragma: no cover - re-raised on caller thread
+            outcome["error"] = exc
+        finally:
+            done.set()
+
+    worker = threading.Thread(target=_run, daemon=True)
+    worker.start()
+
+    while not done.wait(timeout=_EXTRACT_PROGRESS_POLL_SECONDS):
+        if progress_bar is not None and total > 0:
+            elapsed = time.monotonic() - started_at
+            slice_fraction = 0.88 * (1.0 - math.exp(-elapsed / 4.0))
+            progress_bar.progress(
+                min(0.99, ((index - 1) + slice_fraction) / total)
+            )
+
+    if "error" in outcome:
+        raise outcome["error"]
+    return outcome["response"]
+
+
 def _extract_uploaded_files(
     uploaded_files: list, upload_category: str, status_slot
 ) -> list[dict]:
@@ -263,27 +312,27 @@ def _extract_uploaded_files(
     total = len(uploaded_files)
     succeeded = False
     with status_slot.container():
-        progress_bar = st.progress(0.0) if total > 1 else None
+        progress_bar = st.progress(0.0) if total > 0 else None
         status_text = st.empty()
         for index, uploaded_file in enumerate(uploaded_files, start=1):
+            filename = uploaded_file.name
+            payload = uploaded_file.getvalue()
+            mime_type = uploaded_file.type or "application/octet-stream"
             status_text.markdown(
                 _build_extracting_status_html(
-                    uploaded_file.name, index, total
+                    filename, index, total
                 ),
                 unsafe_allow_html=True,
             )
             try:
-                response = requests.post(
-                    f"{API_URL}/datasets/imports",
-                    files={
-                        "file": (
-                            uploaded_file.name,
-                            uploaded_file.getvalue(),
-                            uploaded_file.type or "application/octet-stream",
-                        )
-                    },
-                    data={"category": upload_category},
-                    timeout=180,
+                response = _post_upload_with_progress(
+                    filename=filename,
+                    payload=payload,
+                    mime_type=mime_type,
+                    upload_category=upload_category,
+                    progress_bar=progress_bar,
+                    index=index,
+                    total=total,
                 )
             except requests.RequestException as exc:
                 issue_logger.error(
@@ -291,7 +340,7 @@ def _extract_uploaded_files(
                 )
                 results.append(
                     {
-                        "filename": uploaded_file.name,
+                        "filename": filename,
                         "error": "Unable to reach the dataset import service.",
                     }
                 )
@@ -300,9 +349,9 @@ def _extract_uploaded_files(
                     staged = response.json()
                     succeeded = True
                     staged_entry = {
-                        "filename": uploaded_file.name,
+                        "filename": filename,
                         "record_key": staged.get(
-                            "record_key", uploaded_file.name
+                            "record_key", filename
                         ),
                         "changes": staged.get("changes", []),
                     }
@@ -316,7 +365,7 @@ def _extract_uploaded_files(
                         detail = None
                     results.append(
                         {
-                            "filename": uploaded_file.name,
+                            "filename": filename,
                             "error": detail or "Dataset extraction failed.",
                         }
                     )

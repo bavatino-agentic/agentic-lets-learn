@@ -1151,6 +1151,108 @@ class UploadReviewQueueTests(unittest.TestCase):
         self.assertEqual(fake_progress.progress.call_count, 3)
         fake_status_text.empty.assert_called_once()
 
+    def test_extract_uploaded_files_shows_progress_bar_for_single_file(self):
+        from src.frontend.components import upload as upload_mod
+
+        fake_files = [
+            SimpleNamespace(
+                name="single.pdf",
+                type="application/pdf",
+                getvalue=lambda: b"pdf bytes",
+            ),
+        ]
+        response = SimpleNamespace(
+            ok=True,
+            json=lambda: {"record_key": "REC-1", "changes": []},
+        )
+
+        class _AttrDict(dict):
+            __getattr__ = dict.__getitem__
+            __setattr__ = dict.__setitem__
+
+        fake_session_state = _AttrDict({"upload_file_nonce": 0})
+        fake_status_slot = Mock()
+        fake_status_slot.container.return_value.__enter__ = Mock(return_value=None)
+        fake_status_slot.container.return_value.__exit__ = Mock(return_value=False)
+        fake_progress = Mock()
+        fake_status_text = Mock()
+
+        with patch.object(upload_mod.st, "session_state", fake_session_state), patch.object(
+            upload_mod.st, "progress", return_value=fake_progress
+        ) as progress_factory, patch.object(
+            upload_mod.st, "empty", return_value=fake_status_text
+        ), patch.object(
+            upload_mod.requests, "post", return_value=response
+        ), patch.object(
+            upload_mod, "_load_pending_imports"
+        ), patch.object(
+            upload_mod._load_existing_categories, "clear"
+        ):
+            results = upload_mod._extract_uploaded_files(
+                fake_files, "hr", fake_status_slot
+            )
+
+        self.assertEqual(len(results), 1)
+        progress_factory.assert_called_once_with(0.0)
+        fake_progress.progress.assert_called_with(1.0)
+        fake_status_text.empty.assert_called_once()
+
+    def test_extract_uploaded_files_ticks_progress_while_request_runs(self):
+        import time
+        from src.frontend.components import upload as upload_mod
+
+        fake_files = [
+            SimpleNamespace(
+                name="slow.pdf",
+                type="application/pdf",
+                getvalue=lambda: b"slow pdf bytes",
+            ),
+        ]
+
+        def _slow_post(*args, **kwargs):
+            time.sleep(0.06)
+            return SimpleNamespace(
+                ok=True,
+                json=lambda: {"record_key": "REC-SLOW", "changes": []},
+            )
+
+        class _AttrDict(dict):
+            __getattr__ = dict.__getitem__
+            __setattr__ = dict.__setitem__
+
+        fake_session_state = _AttrDict({"upload_file_nonce": 0})
+        fake_status_slot = Mock()
+        fake_status_slot.container.return_value.__enter__ = Mock(return_value=None)
+        fake_status_slot.container.return_value.__exit__ = Mock(return_value=False)
+        fake_progress = Mock()
+        fake_status_text = Mock()
+
+        with patch.object(
+            upload_mod, "_EXTRACT_PROGRESS_POLL_SECONDS", 0.01
+        ), patch.object(upload_mod.st, "session_state", fake_session_state), patch.object(
+            upload_mod.st, "progress", return_value=fake_progress
+        ) as progress_factory, patch.object(
+            upload_mod.st, "empty", return_value=fake_status_text
+        ), patch.object(
+            upload_mod.requests, "post", side_effect=_slow_post
+        ), patch.object(
+            upload_mod, "_load_pending_imports"
+        ), patch.object(
+            upload_mod._load_existing_categories, "clear"
+        ):
+            results = upload_mod._extract_uploaded_files(
+                fake_files, "hr", fake_status_slot
+            )
+
+        self.assertEqual(len(results), 1)
+        progress_factory.assert_called_once_with(0.0)
+        values = [call.args[0] for call in fake_progress.progress.call_args_list]
+        intermediate = [v for v in values if 0.0 < v < 1.0]
+        self.assertTrue(intermediate, f"Expected intermediate progress ticks, got {values}")
+        self.assertEqual(values, sorted(values))
+        self.assertEqual(values[-1], 1.0)
+        fake_status_text.empty.assert_called_once()
+
     def test_upload_popup_enables_multi_file_uploader(self):
         from src.frontend.components import upload as upload_mod
 
