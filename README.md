@@ -23,7 +23,7 @@ lets-learn/
 │   │   │   └── troubleshooting/
 │   │   └── record/                     <- Approved manual uploads
 │   ├── prompts/
-│   │   ├── lets-learn/
+│   │   ├── cooking/
 │   │   ├── system.txt
 │   │   └── user_template.txt
 │   ├── index_store/                    <- Stores the built index

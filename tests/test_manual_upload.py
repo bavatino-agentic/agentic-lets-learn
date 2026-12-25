@@ -339,6 +339,7 @@ class ManualUploadOCRTests(unittest.TestCase):
         self.assertIn("CUSTOM RETRY", second_messages[1]["content"])
 
     def test_category_prompt_learns_from_approved_records_and_preserves_custom_notes(self):
+        from src.agent.ingestion.ocr import ExtractedDatasetDocument
         from src.agent.rag.prompts import (
             _LEARNED_END,
             _LEARNED_START,
@@ -372,7 +373,7 @@ class ManualUploadOCRTests(unittest.TestCase):
             imp1 = store.create_import("alpha.pdf", b"%PDF-1.4 a", doc1)
             store.review(imp1["id"], "approve", "reviewer-1")
 
-            cat_prompt_path = prompts_dir / "acme-group" / "extraction.txt"
+            cat_prompt_path = prompts_dir / "cooking" / "acme-group.txt"
             self.assertTrue(cat_prompt_path.is_file())
             system, user_tpl, retry = load_extraction_prompt(
                 category="acme-group", prompts_dir=prompts_dir
@@ -418,7 +419,7 @@ class ManualUploadOCRTests(unittest.TestCase):
             self.assertIn("DOCUMENT 02", updated_raw)
             self.assertIn("preserve numbered section headings", updated_raw)
 
-            # Fallback for unknown category uses base lets-learn prompt
+            # Fallback for unknown category uses base cooking prompt
             _, fallback_user, _ = load_extraction_prompt(
                 category="no-such-category", prompts_dir=prompts_dir
             )

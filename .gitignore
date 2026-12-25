@@ -12,4 +12,5 @@ __pycache__/
 /data/uploads/
 /data/tts_cache/
 /data/dataset/record/
+/data/prompts/cooking/
 .ipynb_checkpoints/

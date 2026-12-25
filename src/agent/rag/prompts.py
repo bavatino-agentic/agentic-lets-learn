@@ -48,16 +48,18 @@ def _parse_extraction_prompt(raw: str, prompt_path: Path) -> tuple[str, str, str
 
 
 def category_extraction_prompt_path(
-    category: str | None, prompts_dir: Path = PROMPTS_DIR
+    category: str | None,
+    prompts_dir: Path = PROMPTS_DIR,
+    version: str = PROMPT_VERSION,
 ) -> Path | None:
     slug = (category or "").strip().casefold()
     if not slug or not _SAFE_CATEGORY_PATTERN.fullmatch(slug):
         return None
-    if slug == PROMPT_VERSION:
+    if slug == "extraction":
         return None
-    root = Path(prompts_dir).resolve()
-    candidate = (root / slug / "extraction.txt").resolve()
-    if root not in candidate.parents:
+    version_dir = (Path(prompts_dir) / version).resolve()
+    candidate = (version_dir / f"{slug}.txt").resolve()
+    if candidate.parent != version_dir:
         return None
     return candidate
 
@@ -77,7 +79,9 @@ def load_extraction_prompt(
     prompts_dir: Path = PROMPTS_DIR,
 ) -> tuple[str, str, str]:
     if category:
-        cat_path = category_extraction_prompt_path(category, prompts_dir=prompts_dir)
+        cat_path = category_extraction_prompt_path(
+            category, prompts_dir=prompts_dir, version=version
+        )
         if cat_path is not None and cat_path.is_file():
             try:
                 raw = cat_path.read_text(encoding="utf-8")
@@ -237,10 +241,12 @@ def upsert_category_extraction_prompt(
     prompts_dir: Path = PROMPTS_DIR,
     base_version: str = PROMPT_VERSION,
 ) -> Path | None:
-    """Create or update data/prompts/<category>/extraction.txt from approved records."""
+    """Create or update data/prompts/<base_version>/<category>.txt from approved records."""
     if not approved_records:
         return None
-    target = category_extraction_prompt_path(category, prompts_dir=prompts_dir)
+    target = category_extraction_prompt_path(
+        category, prompts_dir=prompts_dir, version=base_version
+    )
     if target is None:
         return None
 
