@@ -15,71 +15,178 @@ on:
           - macos
           - windows
 
-permissions:
-  contents: write
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: ./.github/actions/setup-build-env
+        with:
+          verify-prompts: "true"
+
+      - name: Install pinned dependencies
+        run: python -m pip install -r requirements.txt -r packaging/requirements-build.txt
+
+      - name: Verify clean FAQ dataset layout
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -d data/dataset/faq/features
+          test -d data/dataset/faq/product
+          test ! -e data/dataset/faq/pricing
+          test ! -e data/dataset/faq/troubleshooting
+
+      - name: Run unit tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          PYTHONPATH="$PWD" python -m unittest \
+            tests.test_manual_upload \
+            tests.test_tts_api \
+            tests.test_tts_languages \
+            tests.test_frontend_server -v
+
   build-windows:
+    needs: verify
     if: github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == 'windows'
     runs-on: windows-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - name: Verify bundled prompts exist
-        shell: bash
-        run: test -f data/prompts/system.txt && test -f data/prompts/user_template.txt
+      - uses: ./.github/actions/setup-build-env
+        with:
+          verify-prompts: "false"
 
       - name: Build (Windows)
         shell: pwsh
+        env:
+          REQUIRE_INSTALLER: "1"
         run: |
           choco install innosetup -y --no-progress
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           powershell -File packaging\build_windows.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - uses: actions/upload-artifact@v4
+      - name: Verify Windows installer artifact
+        shell: pwsh
+        run: |
+          $installer = "dist/Lets-Learn-Setup.exe"
+          if (-not (Test-Path $installer) -or ((Get-Item $installer).Length -le 0)) {
+            Write-Error "Windows installer artifact missing or empty: $installer"
+            exit 1
+          }
+          Write-Host ("Verified {0} ({1:N1} MB)" -f $installer, ((Get-Item $installer).Length / 1MB))
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: installer-windows-latest
           path: dist/Lets-Learn-Setup.exe
-
-      - name: Attach to release
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: dist/Lets-Learn-Setup.exe
+          if-no-files-found: error
+          retention-days: 14
 
   build-macos:
+    needs: verify
     if: github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == 'macos'
     strategy:
       fail-fast: false
       matrix:
         os: [macos-15, macos-15-intel]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Verify bundled prompts exist
+      - name: Validate macOS signing secrets
         shell: bash
-        run: test -f data/prompts/system.txt && test -f data/prompts/user_template.txt
+        env:
+          REQUIRE_SIGNING: ${{ startsWith(github.ref, 'refs/tags/') && '1' || '0' }}
+          CODESIGN_IDENTITY: ${{ secrets.CODESIGN_IDENTITY }}
+          NOTARY_PROFILE: ${{ secrets.NOTARY_PROFILE }}
+        run: |
+          set -euo pipefail
+          has_identity=0
+          has_notary=0
+          [ -n "${CODESIGN_IDENTITY:-}" ] && has_identity=1
+          [ -n "${NOTARY_PROFILE:-}" ] && has_notary=1
+          if [ "$REQUIRE_SIGNING" = "1" ] && { [ "$has_identity" -eq 0 ] || [ "$has_notary" -eq 0 ]; }; then
+            echo "ERROR: Tagged release builds require both CODESIGN_IDENTITY and NOTARY_PROFILE secrets." >&2
+            exit 1
+          fi
+          if [ "$has_identity" -ne "$has_notary" ]; then
+            echo "ERROR: Both CODESIGN_IDENTITY and NOTARY_PROFILE must be configured together." >&2
+            exit 1
+          fi
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: ./.github/actions/setup-build-env
+        with:
+          verify-prompts: "false"
 
       - name: Build (macOS)
+        shell: bash
         run: bash packaging/build_macos.sh
         env:
           PYTHON: python
+          REQUIRE_SIGNING: ${{ startsWith(github.ref, 'refs/tags/') && '1' || '0' }}
           CODESIGN_IDENTITY: ${{ secrets.CODESIGN_IDENTITY }}
           NOTARY_PROFILE: ${{ secrets.NOTARY_PROFILE }}
 
-      - uses: actions/upload-artifact@v4
+      - name: Verify macOS installer artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          dmg="dist/Lets-Learn-$(uname -m).dmg"
+          test -s "$dmg" || { echo "ERROR: macOS installer artifact missing or empty: $dmg" >&2; exit 1; }
+          ls -lh "$dmg"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: installer-${{ matrix.os }}
-          path: dist/*.dmg
+          path: dist/Lets-Learn-*.dmg
+          if-no-files-found: error
+          retention-days: 14
 
-      - name: Attach to release
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
+  release:
+    needs: [verify, build-windows, build-macos]
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Download installer artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          files: dist/*.dmg
+          path: release-assets
+          merge-multiple: true
+
+      - name: Verify all release installers exist
+        shell: bash
+        run: |
+          set -euo pipefail
+          for asset in Lets-Learn-Setup.exe Lets-Learn-arm64.dmg Lets-Learn-x86_64.dmg; do
+            test -s "release-assets/$asset" || { echo "ERROR: Missing or empty release asset: $asset" >&2; exit 1; }
+          done
+          ls -lh release-assets
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
+        with:
+          files: |
+            release-assets/Lets-Learn-Setup.exe
+            release-assets/Lets-Learn-arm64.dmg
+            release-assets/Lets-Learn-x86_64.dmg
