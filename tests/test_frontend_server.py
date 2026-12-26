@@ -21,13 +21,13 @@ class FrontendServerTests(unittest.TestCase):
         patched_twice = inject_boot_shell(patched)
 
         self.assertEqual(patched, patched_twice)
-        self.assertIn("<title>Bavatino - Let's Learn</title>", patched)
+        self.assertIn("<title>Bavatini - Let's Learn</title>", patched)
         self.assertNotIn("<title>Streamlit</title>", patched)
-        self.assertIn('id="bavatino-boot-style"', patched)
+        self.assertIn('id="bavatini-boot-style"', patched)
         self.assertIn('[data-testid="stSkeleton"]', patched)
         self.assertIn('[data-testid="stAppSkeleton"]', patched)
         self.assertIn('[data-testid="stAppDeployButton"]', patched)
-        self.assertIn("bavatino-theme", patched)
+        self.assertIn("bavatini-theme", patched)
         self.assertNotIn("style.backgroundColor", patched)
 
     def test_static_handler_serves_patched_index_and_preserves_assets(self):
@@ -44,8 +44,8 @@ class FrontendServerTests(unittest.TestCase):
         root_resp = client.get("/")
         self.assertEqual(root_resp.status_code, 200)
         self.assertEqual(root_resp.headers.get("cache-control"), "no-cache")
-        self.assertIn("bavatino-boot-style", root_resp.text)
-        self.assertIn("<title>Bavatino - Let's Learn</title>", root_resp.text)
+        self.assertIn("bavatini-boot-style", root_resp.text)
+        self.assertIn("<title>Bavatini - Let's Learn</title>", root_resp.text)
 
         head_resp = client.head("/")
         self.assertEqual(head_resp.status_code, 200)
@@ -53,12 +53,12 @@ class FrontendServerTests(unittest.TestCase):
 
         etag_resp = client.get("/", headers={"If-None-Match": '"anything"'})
         self.assertEqual(etag_resp.status_code, 200)
-        self.assertIn("bavatino-boot-style", etag_resp.text)
+        self.assertIn("bavatini-boot-style", etag_resp.text)
 
         spa_resp = client.get("/some-spa-route")
         self.assertEqual(spa_resp.status_code, 200)
         self.assertEqual(spa_resp.headers.get("cache-control"), "no-cache")
-        self.assertIn("bavatino-boot-style", spa_resp.text)
+        self.assertIn("bavatini-boot-style", spa_resp.text)
 
         health_resp = client.get("/_stcore/health")
         self.assertEqual(health_resp.status_code, 404)

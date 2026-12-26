@@ -1,5 +1,5 @@
-# PyInstaller spec - builds Bavatino for the current OS (Windows: dist/Bavatino/, macOS: dist/Bavatino.app)
-# Run from the project root:  pyinstaller packaging/bavatino.spec --noconfirm
+# PyInstaller spec - builds Bavatini for the current OS (Windows: dist/Bavatini/, macOS: dist/Bavatini.app)
+# Run from the project root:  pyinstaller packaging/bavatini.spec --noconfirm
 import os
 import sys
 from PyInstaller.utils.hooks import collect_all, collect_submodules, copy_metadata
@@ -47,15 +47,15 @@ if os.path.isdir(hf_cache):                                    # models pre-down
 
 icon = os.path.join(ROOT, "src", "frontend", "assets", "favicon_io", "android-chrome-512x512.png")
 if not os.path.exists(icon):
-    icon = os.path.join(ROOT, "src", "frontend", "assets", "bavatino-logo.png")
+    icon = os.path.join(ROOT, "src", "frontend", "assets", "bavatini-logo.png")
 
 a = Analysis([os.path.join(ROOT, "desktop.py")], pathex=[ROOT], binaries=binaries, datas=datas,
              hiddenimports=hiddenimports, excludes=["pytest", "IPython", "matplotlib.tests"], noarchive=False)
 pyz = PYZ(a.pure)
-exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="Bavatino", console=False, icon=icon)
-coll = COLLECT(exe, a.binaries, a.datas, name="Bavatino", upx=False)
+exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="Bavatini", console=False, icon=icon)
+coll = COLLECT(exe, a.binaries, a.datas, name="Bavatini", upx=False)
 
 if sys.platform == "darwin":
-    app = BUNDLE(coll, name="Bavatino.app", icon=icon, bundle_identifier="com.bavatino.letslearn",
-                 info_plist={"CFBundleShortVersionString": "1.1.0", "NSHighResolutionCapable": True,
+    app = BUNDLE(coll, name="Bavatini.app", icon=icon, bundle_identifier="com.bavatini.letslearn",
+                 info_plist={"CFBundleShortVersionString": "1.2.0", "NSHighResolutionCapable": True,
                              "LSUIElement": False})

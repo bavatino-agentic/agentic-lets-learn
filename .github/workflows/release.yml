@@ -44,7 +44,7 @@ jobs:
         with:
           name: installer-${{ matrix.os }}
           path: |
-            dist/Bavatino-Setup.exe
+            dist/Bavatini-Setup.exe
             dist/*.dmg
 
       - name: Attach to release
@@ -52,5 +52,5 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            dist/Bavatino-Setup.exe
+            dist/Bavatini-Setup.exe
             dist/*.dmg

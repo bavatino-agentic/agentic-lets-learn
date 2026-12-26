@@ -1,4 +1,4 @@
-"""Bavatino desktop launcher (Windows / macOS) - entry point for packaged builds.
+"""Bavatini desktop launcher (Windows / macOS) - entry point for packaged builds.
 
 Starts the FastAPI backend and the Streamlit UI as child processes of this same
 executable, opens the browser, and shows a small control window (Open / Settings / Quit).

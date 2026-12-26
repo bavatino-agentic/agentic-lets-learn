@@ -39,7 +39,7 @@ def get_cache_limits() -> tuple[int, int]:
 
 
 def clean_markdown(text: str) -> str:
-    """Strip Markdown, URLs, and code blocks so Bavatino reads smoothly."""
+    """Strip Markdown, URLs, and code blocks so Bavatini reads smoothly."""
     text = re.sub(r"```[\s\S]*?```", " Code block omitted. ", text)
     text = re.sub(r"\[([^\]]+)\]\([^\)]+\)", r"\1", text)
     text = re.sub(r"[#*`_~>|]", "", text)

@@ -14,8 +14,8 @@ import shutil
 import sys
 from pathlib import Path
 
-APP_NAME = "Bavatino"
-APP_VERSION = "1.1.0"
+APP_NAME = "Bavatini"
+APP_VERSION = "1.2.0"
 FROZEN = bool(getattr(sys, "frozen", False))
 
 BUNDLE_DIR = (

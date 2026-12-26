@@ -1,9 +1,9 @@
 
 # Let's Learn - Agentic Knowledge Platform
 
-**Powered by Bavatino, an Intelligent Professional Assistant.**
+**Powered by Bavatini, an Intelligent Professional Assistant.**
 
-Bavatino is designed to serve as your Learning Professional and Personal Assistant, bridging structured education with everyday personal life. Powered by an advanced Agentic Platform, Bavatino goes beyond passive chat responses to act as a proactive learning and life partner. Whether you are guiding complex learning programs or organizing daily routines, it dynamically pulls context from documents, knowledge, calendars, and live sources to support instructional synthesis, planning, scheduling, task execution, and reporting—giving you time and mental clarity.
+Bavatini is designed to serve as your Learning Professional and Personal Assistant, bridging structured education with everyday personal life. Powered by an advanced Agentic Platform, Bavatini goes beyond passive chat responses to act as a proactive learning and life partner. Whether you are guiding complex learning programs or organizing daily routines, it dynamically pulls context from documents, knowledge, calendars, and live sources to support instructional synthesis, planning, scheduling, task execution, and reporting—giving you time and mental clarity.
 
 ---
 
@@ -179,7 +179,7 @@ That is it. This single command:
 ```powershell
 Invoke-WebRequest -Method Post -Uri http://localhost:8000/tts `
   -ContentType 'application/json' `
-  -Body '{"text":"Hello from Bavatino","voice":"en-US-AriaNeural","speed":0.9}' `
+  -Body '{"text":"Hello from Bavatini","voice":"en-US-AriaNeural","speed":0.9}' `
   -OutFile speech.mp3
 ```
 

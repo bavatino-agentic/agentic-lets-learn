@@ -1,8 +1,8 @@
-Here is the revised version of the overview, tailored to an **agentic AI-powered student learning platform** (*Free*, *Plus*, *School*, and *Enterprise* plans) while keeping **Bavatino** at the core as the cited, boundary-respecting AI assistant:
+Here is the revised version of the overview, tailored to an **agentic AI-powered student learning platform** (*Free*, *Plus*, *School*, and *Enterprise* plans) while keeping **Bavatini** at the core as the cited, boundary-respecting AI assistant:
 
 ---
 
-# Let's Learn — Powered by Bavatino, your Intelligent Professional Assistant
+# Let's Learn — Powered by Bavatini, your Intelligent Professional Assistant
 
 **Let's Learn** is an **Agentic Learning Platform** designed for organizing coursework, managing study schedules, tracking mastery, and collaborating on academic projects. It provides boards, lists, and calendar views for assignments and study tasks, complete with due dates, priorities, prerequisite dependencies, comments, attachments, subtasks, custom fields, and built-in study timers.
 
@@ -10,4 +10,4 @@ Students, educators, and mentors can collaborate in shared learning workspaces, 
 
 Let's Learn offers **Free**, **Plus**, **School**, and **Enterprise** plans. Plan availability determines course and seat limits, storage, integrations, security features, support, and API access.
 
-At the core of the platform is **Bavatino**, your Intelligent Learning Assistant. Powered by **Agentic Platform**, Bavatino goes beyond simple Q&A to support both your academic progress and daily study routines. Within Let's Learn, it retrieves relevant course materials and product documentation to answer questions about features, pricing, plans, integrations, and troubleshooting—always citing the exact source document behind each response. It can explain how Let's Learn works and guide you to the right study or support resources, while strictly respecting account boundaries: it does not directly modify workspaces, accounts, grades, subscriptions, or integration settings. Whenever documentation does not contain an answer, Bavatino states that the information is unavailable rather than inventing a response.
+At the core of the platform is **Bavatini**, your Intelligent Learning Assistant. Powered by **Agentic Platform**, Bavatini goes beyond simple Q&A to support both your academic progress and daily study routines. Within Let's Learn, it retrieves relevant course materials and product documentation to answer questions about features, pricing, plans, integrations, and troubleshooting—always citing the exact source document behind each response. It can explain how Let's Learn works and guide you to the right study or support resources, while strictly respecting account boundaries: it does not directly modify workspaces, accounts, grades, subscriptions, or integration settings. Whenever documentation does not contain an answer, Bavatini states that the information is unavailable rather than inventing a response.

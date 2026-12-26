@@ -1,6 +1,6 @@
 # Let's Learn — Text-to-Speech (Voice Playback)
 
-Bavatino includes built-in Text-to-Speech (TTS) powered by Microsoft Edge Neural Voices (`EdgeTTSProvider` via `edge-tts`) so users can listen to assistant answers directly inside the chat interface or through the `POST /tts` API.
+Bavatini includes built-in Text-to-Speech (TTS) powered by Microsoft Edge Neural Voices (`EdgeTTSProvider` via `edge-tts`) so users can listen to assistant answers directly inside the chat interface or through the `POST /tts` API.
 
 ## Chat Voice Playback Controls
 
@@ -16,7 +16,7 @@ Bavatino includes built-in Text-to-Speech (TTS) powered by Microsoft Edge Neural
 
 ## Main-Content Speech Filtering
 
-To keep listening focused and natural, Bavatino cleans each answer before sending it to the TTS service:
+To keep listening focused and natural, Bavatini cleans each answer before sending it to the TTS service:
 
 - Excludes `Source:` citation lines and confidence metadata.
 - Excludes introductory transition, lead-in, and assumption-framing sentences (for example, lines like `"Key points to remember... include:"`, `"Here is the passage for..."`, or `"Assuming..."`) when followed by the main answer content.
@@ -27,7 +27,7 @@ To keep listening focused and natural, Bavatino cleans each answer before sendin
 
 ## Supported Languages and Voices
 
-Bavatino's voice playback supports **5 languages**. All other languages are not available for text-to-speech.
+Bavatini's voice playback supports **5 languages**. All other languages are not available for text-to-speech.
 
 | Language | Voice ID | Notes |
 | --- | --- | --- |
@@ -37,7 +37,7 @@ Bavatino's voice playback supports **5 languages**. All other languages are not 
 | Japanese | `ja-JP-NanamiNeural` | |
 | Chinese (Mandarin) | `zh-CN-XiaoxiaoNeural` | |
 
-- **Automatic language detection:** The chat UI reads each answer in its own language. Bavatino detects whether the answer is written in English, Vietnamese, French, Japanese, or Chinese and picks the matching voice. If the language can't be detected or isn't one of the five supported languages, the answer is read with the default English voice.
+- **Automatic language detection:** The chat UI reads each answer in its own language. Bavatini detects whether the answer is written in English, Vietnamese, French, Japanese, or Chinese and picks the matching voice. If the language can't be detected or isn't one of the five supported languages, the answer is read with the default English voice.
 - **Voice selection (API):** The `POST /tts` `voice` parameter accepts `auto` (default, detect from text), a language code (`en`, `vi`, `fr`, `ja`, `zh`), or any Microsoft Edge neural voice ID from those five languages (for example `en-GB-SoniaNeural` or `fr-CA-SylvieNeural`). Voices from any other language are rejected with HTTP `422`.
 
 ## TTS Service & Technical Requirements

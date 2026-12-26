@@ -6,7 +6,7 @@ $py = if (Test-Path .venv\Scripts\python.exe) { ".venv\Scripts\python.exe" } els
 & $py -m pip install -r requirements.txt -r packaging\requirements-build.txt
 $env:PYTHONPATH = (Get-Location).Path
 & $py packaging\prefetch_models.py
-& $py -m PyInstaller packaging\bavatino.spec --noconfirm --distpath dist --workpath build\pyi
+& $py -m PyInstaller packaging\bavatini.spec --noconfirm --distpath dist --workpath build\pyi
 
 $iscc = Get-Command iscc -ErrorAction SilentlyContinue
 if (-not $iscc) {
@@ -17,5 +17,5 @@ if (-not $iscc) {
     )
     $iscc = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
 }
-if ($iscc) { & $iscc packaging\bavatino.iss; Write-Host "Installer: dist\Bavatino-Setup.exe" }
-else { Write-Warning "Inno Setup not found - portable build only: dist\Bavatino\Bavatino.exe" }
+if ($iscc) { & $iscc packaging\bavatini.iss; Write-Host "Installer: dist\Bavatini-Setup.exe" }
+else { Write-Warning "Inno Setup not found - portable build only: dist\Bavatini\Bavatini.exe" }
