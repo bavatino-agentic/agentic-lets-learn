@@ -19,6 +19,44 @@ _RECORD_PREFIX_PATTERN = re.compile(r"^([A-Za-z][A-Za-z _-]*?)\s*(\d+)$")
 _NUMBERED_HEADING_PATTERN = re.compile(r"^\d+(?:\.\d+)*[.)]?\s+")
 _ISO_DATE_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _ISO_MONTH_PATTERN = re.compile(r"^\d{4}-\d{2}$")
+_DEFAULT_EXTRACTION_PROMPT = (
+    "[SYSTEM]\n"
+    "You are an OCR and structured-data extraction service. Extract ONLY the body content "
+    "verbatim into sections and questions/answer choices into qa_pairs, keeping proper "
+    "reading order. Exclude all file/worksheet metadata, page headers, Name/Date blanks, "
+    "series/unit banners, item/book codes, page numbers, copyright/publisher lines, and "
+    "footers. Preserve the uploaded filename exactly as source metadata; never change it "
+    "or invent an output filename.\n\n"
+    "[USER]\n"
+    "Extract this document into the supplied JSON schema using the structure: record_key, "
+    "title, category, effective_date, summary, sections, and qa_pairs. Extract ONLY the "
+    "body content verbatim into coherent sections (preserving body paragraphs, lists, and "
+    "tables) and extract every question with its answer choices in proper reading order "
+    "(e.g., a., b., c., d.) into qa_pairs.\n\n"
+    "For qa_pairs, follow these exact formatting rules:\n"
+    '- Put ONLY the clean question text in "question" (omit leading numbering prefixes '
+    'such as "1.", "2)", or "Question 1:"; never embed answer choices inside "question").\n'
+    '- Put answer choices in "answer" with each choice on its own line (e.g., "a. ...", '
+    '"b. ...", "c. ...", "d. ...") in proper reading order, separated by actual newlines. '
+    'Do NOT include an "Answer:" label line, do NOT put multiple choices on the same line, '
+    'and do NOT emit literal "\\n" text.\n'
+    '- For non-multiple-choice questions with a printed answer, put the answer text in '
+    '"answer".\n'
+    '- For open-ended questions with no printed choices or answer, set "answer" to "" '
+    "without inventing an answer.\n\n"
+    "Do NOT include file/worksheet metadata, page headers, Name/Date blanks, series/unit "
+    "banners, item/book codes, page numbers, copyright/publisher lines, or footers in "
+    "summary, sections, or qa_pairs. The supplied filename is immutable source metadata and "
+    "must be preserved exactly for upload identity; do not derive or rename a dataset "
+    "filename in the output. Do not invent missing information. Use the filename stem as "
+    "record_key only when the document has no stable policy, form, document, or record "
+    "identifier. Preserve the selected category exactly: {category}. Return only JSON.\n\n"
+    "[RETRY]\n"
+    "Important: Return a single valid JSON object containing the exact keys record_key, "
+    "title, category, effective_date, summary, sections, and qa_pairs. Properly escape all "
+    "quotes and newlines inside JSON strings. Include at least one non-empty section "
+    "whenever readable text is present.\n"
+)
 
 
 def load_prompts(version: str | None = None) -> tuple[str, str]:
@@ -66,11 +104,24 @@ def category_extraction_prompt_path(
 
 def _base_extraction_prompt_path(
     version: str = PROMPT_VERSION, prompts_dir: Path = PROMPTS_DIR
-) -> Path:
-    local_candidate = Path(prompts_dir) / version / "extraction.txt"
-    if local_candidate.is_file():
-        return local_candidate
-    return PROMPTS_DIR / version / "extraction.txt"
+) -> Path | None:
+    candidates = (
+        Path(prompts_dir) / version / "extraction.txt",
+        PROMPTS_DIR / version / "extraction.txt",
+    )
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def _read_base_extraction_prompt(
+    version: str = PROMPT_VERSION, prompts_dir: Path = PROMPTS_DIR
+) -> tuple[str, Path]:
+    prompt_path = _base_extraction_prompt_path(version=version, prompts_dir=prompts_dir)
+    if prompt_path is not None:
+        return prompt_path.read_text(encoding="utf-8"), prompt_path
+    return _DEFAULT_EXTRACTION_PROMPT, Path("<default-extraction-prompt>")
 
 
 def load_extraction_prompt(
@@ -88,8 +139,9 @@ def load_extraction_prompt(
                 return _parse_extraction_prompt(raw, cat_path)
             except (OSError, ValueError):
                 pass
-    prompt_path = _base_extraction_prompt_path(version=version, prompts_dir=prompts_dir)
-    raw = prompt_path.read_text(encoding="utf-8")
+    raw, prompt_path = _read_base_extraction_prompt(
+        version=version, prompts_dir=prompts_dir
+    )
     return _parse_extraction_prompt(raw, prompt_path)
 
 
@@ -223,7 +275,7 @@ def build_category_guidance(category: str, approved_records: list[dict]) -> str:
 def _inject_learned_block(prompt_text: str, learned_block: str) -> str:
     if _LEARNED_START in prompt_text and _LEARNED_END in prompt_text:
         return _LEARNED_BLOCK_PATTERN.sub(
-            f"\n\n{learned_block}\n\n", prompt_text, count=1
+            lambda _: f"\n\n{learned_block}\n\n", prompt_text, count=1
         ).strip() + "\n"
 
     retry_match = re.search(r"(?m)^\[RETRY\]\s*$", prompt_text)
@@ -257,10 +309,9 @@ def upsert_category_extraction_prompt(
     if target.is_file():
         base_text = target.read_text(encoding="utf-8")
     else:
-        base_path = _base_extraction_prompt_path(
+        base_text, _ = _read_base_extraction_prompt(
             version=base_version, prompts_dir=prompts_dir
         )
-        base_text = base_path.read_text(encoding="utf-8")
 
     updated_text = _inject_learned_block(base_text, learned_block)
     _parse_extraction_prompt(updated_text, target)

@@ -258,7 +258,9 @@ footer,
 [data-testid="stAppDeployButton"],
 .stAppDeployButton,
 .stDeployButton,
-[data-testid="stToolbarActionButton"] {
+[data-testid="stToolbarActionButton"],
+[data-testid="stSkeleton"],
+[data-testid="stAppSkeleton"] {
     display: none !important;
 }
 

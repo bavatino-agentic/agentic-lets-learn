@@ -15,12 +15,12 @@ PROJECT_ROOT = Path(__file__).resolve().parents[3]
 issue_logger = get_issue_logger()
 
 
-@st.cache_resource
+@st.cache_resource(show_spinner=False)
 def request_store():
     return {}
 
 
-@st.cache_data
+@st.cache_data(show_spinner=False)
 def _load_png_data_uri_cached(path: str, mtime_ns: int) -> str:
     del mtime_ns
     image = Path(path).read_bytes()
@@ -32,7 +32,7 @@ def load_png_data_uri(path: str) -> str:
     return _load_png_data_uri_cached(str(file_path), file_path.stat().st_mtime_ns)
 
 
-@st.cache_data
+@st.cache_data(show_spinner=False)
 def load_suggestions(path: str):
     suggestions = json.loads(Path(path).read_text(encoding="utf-8"))
     if not isinstance(suggestions, list) or not all(
@@ -83,7 +83,7 @@ def _initial_sidebar_state() -> str:
     return "expanded"
 
 
-@st.cache_data
+@st.cache_data(show_spinner=False)
 def _splash_scene_data_uri(dark: bool) -> str:
     """Build a theme-aware SVG workspace scene with animated circuit line colors."""
     card_bg = "#211A2E" if dark else "#FFFFFF"

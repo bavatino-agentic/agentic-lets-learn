@@ -68,7 +68,7 @@ API_URL        = f"http://localhost:{API_PORT}"
 FRONTEND_URL   = f"http://localhost:{STREAMLIT_PORT}"
 
 print("\n" +"=" * 55)
-print("  Let's Cook - Agentic Data Platform")
+print("  Let's Cook - Intelligent Proffessional Assistant.")
 print("=" * 55 + "\n")
 
 _child_processes: list[subprocess.Popen] = []
@@ -104,26 +104,33 @@ atexit.register(shutdown_processes)
 
 def start_api() -> subprocess.Popen:
     """Start the FastAPI backend."""
-    proc = subprocess.Popen([
-        sys.executable, "-m", "uvicorn",
-        "src.api.conn:app",
-        "--host", "0.0.0.0",
-        "--port", str(API_PORT),
-        "--log-level", "warning",  # quiet — only show warnings+
-    ])
+    proc = subprocess.Popen(
+        [
+            sys.executable, "-m", "uvicorn",
+            "src.api.conn:app",
+            "--host", "0.0.0.0",
+            "--port", str(API_PORT),
+            "--log-level", "warning",  # quiet — only show warnings+
+        ],
+        cwd=str(project_dir),
+    )
     _child_processes.append(proc)
     return proc
 
 
 def start_streamlit() -> subprocess.Popen:
     """Start the Streamlit frontend."""
-    proc = subprocess.Popen([
-        sys.executable, "-m", "streamlit", "run",
-        str(Path(__file__).resolve().parent / "src" / "frontend" / "index.py"),
-        "--server.port", str(STREAMLIT_PORT),
-        "--server.headless", "true",
-        "--browser.gatherUsageStats", "false",
-    ])
+    proc = subprocess.Popen(
+        [
+            sys.executable, "-m", "src.frontend.server",
+            str(project_dir / "src" / "frontend" / "index.py"),
+            "--server.port", str(STREAMLIT_PORT),
+            "--server.headless", "true",
+            "--browser.gatherUsageStats", "false",
+            "--client.toolbarMode", "viewer",
+        ],
+        cwd=str(project_dir),
+    )
     _child_processes.append(proc)
     return proc
 
