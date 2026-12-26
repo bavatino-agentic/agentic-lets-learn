@@ -15,20 +15,13 @@ on:
           - macos
           - windows
 
+permissions:
+  contents: write
+
 jobs:
-  build:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            platform: windows
-          - os: macos-15        # Apple Silicon (arm64)
-            platform: macos
-          - os: macos-15-intel  # Intel (x86_64)
-            platform: macos
-    if: github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == matrix.platform
-    runs-on: ${{ matrix.os }}
+  build-windows:
+    if: github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == 'windows'
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -40,14 +33,40 @@ jobs:
         run: test -f data/prompts/system.txt && test -f data/prompts/user_template.txt
 
       - name: Build (Windows)
-        if: runner.os == 'Windows'
         shell: pwsh
         run: |
           choco install innosetup -y --no-progress
           powershell -File packaging\build_windows.ps1
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-windows-latest
+          path: dist/Lets-Learn-Setup.exe
+
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/Lets-Learn-Setup.exe
+
+  build-macos:
+    if: github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == 'macos'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Verify bundled prompts exist
+        shell: bash
+        run: test -f data/prompts/system.txt && test -f data/prompts/user_template.txt
+
       - name: Build (macOS)
-        if: runner.os == 'macOS'
         run: bash packaging/build_macos.sh
         env:
           PYTHON: python
@@ -57,14 +76,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: installer-${{ matrix.os }}
-          path: |
-            dist/Lets-Learn-Setup.exe
-            dist/*.dmg
+          path: dist/*.dmg
 
       - name: Attach to release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: |
-            dist/Lets-Learn-Setup.exe
-            dist/*.dmg
+          files: dist/*.dmg
