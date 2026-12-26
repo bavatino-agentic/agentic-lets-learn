@@ -2,6 +2,8 @@
 
 import base64
 import json
+import os
+import socket
 from pathlib import Path
 
 import streamlit as st
@@ -9,7 +11,19 @@ import streamlit.components.v1 as components
 
 from src.agent.issue_logging import get_issue_logger
 
-API_URL = "http://localhost:8000"
+def _default_api_url() -> str:
+    override = os.environ.get("LETSLEARN_API_URL")
+    if override:
+        return override.rstrip("/")
+    try:
+        if socket.gethostbyname("bavatini-api").startswith("127."):
+            return "http://bavatini-api:8000"
+    except OSError:
+        pass
+    return "http://localhost:8000"
+
+
+API_URL = _default_api_url()
 FRONTEND_DIR = Path(__file__).resolve().parents[1]
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 issue_logger = get_issue_logger()

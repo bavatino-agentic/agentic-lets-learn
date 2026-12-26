@@ -14,8 +14,8 @@ import shutil
 import sys
 from pathlib import Path
 
-APP_NAME = "Bavatini"
-APP_VERSION = "1.2.0"
+APP_NAME = "Lets Learn"
+APP_VERSION = "1.3.2"
 FROZEN = bool(getattr(sys, "frozen", False))
 
 BUNDLE_DIR = (
@@ -61,19 +61,23 @@ def seed_user_data() -> None:
     marker = APP_HOME / ".data_version"
     upgraded = not marker.exists() or marker.read_text().strip() != APP_VERSION
 
+    legacy_records = DATA_DIR / "dataset" / "record"
+    records = DATA_DIR / "dataset" / "records"
+    if legacy_records.exists() and not records.exists():
+        legacy_records.rename(records)
+
     for rel in ("dataset", "prompts"):
         src, dst = src_data / rel, DATA_DIR / rel
         if src.exists() and upgraded and dst.exists():
-            # drop bundled content removed in this version (keep user-approved uploads in record/)
+            # drop bundled content removed in this version (keep user-approved uploads in records/)
             for child in dst.iterdir():
-                if child.name != "record" and not (src / child.name).exists():
+                if child.name != "records" and not (src / child.name).exists():
                     shutil.rmtree(child, ignore_errors=True) if child.is_dir() else child.unlink(missing_ok=True)
-                elif child.is_dir() and child.name != "record":
+                elif child.is_dir() and child.name != "records":
                     shutil.rmtree(child, ignore_errors=True)
         if src.exists() and (upgraded or not dst.exists()):
-            # never overwrite user-approved uploads in dataset/record
-            shutil.copytree(src, dst, dirs_exist_ok=True, ignore=shutil.ignore_patterns("record"))
-    record = DATA_DIR / "dataset" / "record"
-    record.mkdir(parents=True, exist_ok=True)
+            # never overwrite user-approved uploads in dataset/records
+            shutil.copytree(src, dst, dirs_exist_ok=True, ignore=shutil.ignore_patterns("records"))
+    records.mkdir(parents=True, exist_ok=True)
     if upgraded:
         marker.write_text(APP_VERSION)

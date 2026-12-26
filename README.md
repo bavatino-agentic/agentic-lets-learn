@@ -19,7 +19,7 @@ lets-learn/
 │   │   │   ├── suggestions.json        <- Welcome-screen suggestions
 │   │   │   ├── features/
 │   │   │   ├── product/
-│   │   └── record/                     <- Approved manual uploads
+│   │   └── records/                    <- Approved manual uploads
 │   ├── prompts/
 │   │   ├── cooking/
 │   │   ├── system.txt
@@ -199,11 +199,11 @@ The Streamlit **Knowledge Uploads** panel, available from the chat composer, sup
 
 4.Requires an HR reviewer to approve or reject the staged extraction.
 
-5.Writes approved content as section-aware text into `data/dataset/record/<category>/<original-name>.txt` and refreshes ChromaDB, BGE embeddings, BM25, and reranking. The original uploaded extension is replaced with `.txt`; the filename stem and category are preserved.
+5.Writes approved content as section-aware text into `data/dataset/records/<category>/<original-name>.txt` and refreshes ChromaDB, BGE embeddings, BM25, and reranking. The original uploaded extension is replaced with `.txt`; the filename stem and category are preserved.
 
 6.Persists approval events in `data/upload_audit.jsonl` and `data/manual_uploads.sqlite3`.
 
-Built-in knowledge belongs under `data/dataset/system/<category>/`. Approved manual uploads belong under `data/dataset/record/<category>/`. Existing approved records using legacy locations are reconciled to this structure when the application starts.
+Built-in knowledge belongs under `data/dataset/system/<category>/`. Approved manual uploads belong under `data/dataset/records/<category>/`. Existing approved records using legacy locations are reconciled to this structure when the application starts.
 
 Aggregate operational questions such as "How many pending dataset uploads are there?" use an allowlisted SQL tool. The model cannot submit arbitrary SQL.
 
@@ -389,7 +389,7 @@ The application accepts any OpenAI-compatible API through these variables:
 | What to change | Where |
 | -------------- | ------- |
 | System documents | Add `.txt` files under `data/dataset/system/<category>/` |
-| Uploaded documents | Use the Knowledge Uploads flow; approved files are stored under `data/dataset/record/<category>/` |
+| Uploaded documents | Use the Knowledge Uploads flow; approved files are stored under `data/dataset/records/<category>/` |
 | Chunk size | CHUNK_SIZE in src/agent/settings.py (300 for short support documents, 600 for longer docs) |
 | Product name | product_name= in src/agent/rag/pipeline.py query() method |
 | Persona + rules | Edit data/prompts/system.txt |

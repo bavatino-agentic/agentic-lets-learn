@@ -269,7 +269,7 @@ def health():
 @app.get("/categories", summary="List available filter categories")
 def categories(scope: str | None = None):
     upload_categories: set[str] = set()
-    record_root = upload_store.dataset_dir / "record"
+    record_root = upload_store.dataset_dir / "records"
     if record_root.exists():
         for entry in record_root.iterdir():
             if entry.is_dir() and entry.name:
@@ -280,7 +280,7 @@ def categories(scope: str | None = None):
         category = (item.get("extracted") or {}).get("category")
         if category:
             upload_categories.add(category)
-    if scope in {"upload", "record"}:
+    if scope in {"upload", "records", "record"}:
         return {"categories": sorted(upload_categories)}
     engine = get_engine()
     indexed_categories = {

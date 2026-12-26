@@ -2,6 +2,8 @@ env/
 .env
 venv/
 .venv/
+venv-mac/
+.venv-mac/
 data/index_store/
 __pycache__/
 *.pyc
@@ -11,9 +13,8 @@ __pycache__/
 /data/manual_uploads.sqlite3
 /data/uploads/
 /data/tts_cache/
-/data/dataset/record/
+/data/dataset/records/
 /data/prompts/cooking/
 .ipynb_checkpoints/
 dist/
 build/
-.venv-mac/

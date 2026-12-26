@@ -1,5 +1,6 @@
-# PyInstaller spec - builds Bavatini for the current OS (Windows: dist/Bavatini/, macOS: dist/Bavatini.app)
-# Run from the project root:  pyinstaller packaging/bavatini.spec --noconfirm
+# PyInstaller spec - builds Lets Learn (Powered by Bavatini) for the current OS
+# (Windows: dist/Lets Learn/, macOS: dist/Lets Learn.app)
+# Run from the project root:  pyinstaller packaging/lets-learn.spec --noconfirm
 import os
 import sys
 from PyInstaller.utils.hooks import collect_all, collect_submodules, copy_metadata
@@ -33,7 +34,7 @@ for dirpath, _dirs, files in os.walk(os.path.join(ROOT, "src")):
 hiddenimports += ["tkinter", "uvicorn.logging", "uvicorn.loops.auto", "uvicorn.protocols.http.auto",
                   "uvicorn.protocols.websockets.auto", "uvicorn.lifespan.on"]
 
-# Application files
+# Application files (exclude local user uploads in data/dataset/records/)
 datas += [
     (os.path.join(ROOT, "src", "frontend"), "src/frontend"),   # index.py, assets, styles
     (os.path.join(ROOT, ".streamlit"), ".streamlit"),
@@ -52,10 +53,20 @@ if not os.path.exists(icon):
 a = Analysis([os.path.join(ROOT, "desktop.py")], pathex=[ROOT], binaries=binaries, datas=datas,
              hiddenimports=hiddenimports, excludes=["pytest", "IPython", "matplotlib.tests"], noarchive=False)
 pyz = PYZ(a.pure)
-exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="Bavatini", console=False, icon=icon)
-coll = COLLECT(exe, a.binaries, a.datas, name="Bavatini", upx=False)
+exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="Lets Learn", console=False, icon=icon)
+coll = COLLECT(exe, a.binaries, a.datas, name="Lets Learn", upx=False)
 
 if sys.platform == "darwin":
-    app = BUNDLE(coll, name="Bavatini.app", icon=icon, bundle_identifier="com.bavatini.letslearn",
-                 info_plist={"CFBundleShortVersionString": "1.2.0", "NSHighResolutionCapable": True,
-                             "LSUIElement": False})
+    app = BUNDLE(
+        coll,
+        name="Lets Learn.app",
+        icon=icon,
+        bundle_identifier="com.bavatini.letslearn",
+        info_plist={
+            "CFBundleDisplayName": "Lets Learn",
+            "CFBundleName": "Lets Learn",
+            "CFBundleShortVersionString": "1.3.2",
+            "NSHighResolutionCapable": True,
+            "LSUIElement": False,
+        },
+    )

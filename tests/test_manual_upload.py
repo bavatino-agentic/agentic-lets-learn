@@ -488,7 +488,7 @@ class ManualUploadStoreTests(unittest.TestCase):
             self.assertIn(
                 "20 days",
                 (
-                    root / "dataset" / "record" / "hr" / "leave-policy.txt"
+                    root / "dataset" / "records" / "hr" / "leave-policy.txt"
                 ).read_text(encoding="utf-8"),
             )
 
@@ -505,7 +505,7 @@ class ManualUploadStoreTests(unittest.TestCase):
             )
             updated = store.review(second["id"], "approve", "HR-002")
             self.assertEqual(updated["status"], "approved")
-            promoted = list((root / "dataset" / "record" / "hr").glob("*.txt"))
+            promoted = list((root / "dataset" / "records" / "hr").glob("*.txt"))
             self.assertEqual(len(promoted), 1)
             self.assertEqual(promoted[0].name, "leave-policy-v2.txt")
             self.assertIn("25 days", promoted[0].read_text(encoding="utf-8"))
@@ -540,7 +540,7 @@ class ManualUploadStoreTests(unittest.TestCase):
 
             self.assertIn(
                 "First policy.",
-                (root / "dataset" / "record" / "hr" / "policy.txt").read_text(
+                (root / "dataset" / "records" / "hr" / "policy.txt").read_text(
                     encoding="utf-8"
                 ),
             )
@@ -565,7 +565,7 @@ class ManualUploadStoreTests(unittest.TestCase):
             legacy_path = root / "dataset" / "hr" / "hr-42-legacy123.txt"
             legacy_path.parent.mkdir(parents=True)
             os.replace(
-                root / "dataset" / "record" / "hr" / "Company Profile.txt",
+                root / "dataset" / "records" / "hr" / "Company Profile.txt",
                 legacy_path,
             )
             connection = sqlite3.connect(paths[0])
@@ -585,7 +585,7 @@ class ManualUploadStoreTests(unittest.TestCase):
             ManualUploadStore(*paths)
 
             migrated_path = (
-                root / "dataset" / "record" / "hr" / "Company Profile.txt"
+                root / "dataset" / "records" / "hr" / "Company Profile.txt"
             )
             self.assertTrue(migrated_path.exists())
             self.assertFalse(legacy_path.exists())
@@ -2065,7 +2065,7 @@ class OpenUploadedFileTests(unittest.TestCase):
                 root / "dataset",
                 root / "audit.jsonl",
             )
-            (root / "dataset" / "record" / "dailywarmups-1").mkdir(parents=True)
+            (root / "dataset" / "records" / "dailywarmups-1").mkdir(parents=True)
             staged = store.create_import(
                 "notes.pdf",
                 b"%PDF-1.4 notes",
@@ -2291,7 +2291,7 @@ class MultiFileUploadApiTests(unittest.TestCase):
                 store.review(staged["id"], "approve", "reviewer-1")
                 category_slug = saved["extracted"]["category"]
                 dataset_text = (
-                    root / "dataset" / "record" / category_slug / "policy.txt"
+                    root / "dataset" / "records" / category_slug / "policy.txt"
                 ).read_text(encoding="utf-8")
                 self.assertIn("# Updated Title", dataset_text)
                 self.assertIn("Updated summary text.", dataset_text)

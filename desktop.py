@@ -1,4 +1,4 @@
-"""Bavatini desktop launcher (Windows / macOS) - entry point for packaged builds.
+"""Lets Learn desktop launcher (Windows / macOS) - Powered by Bavatini.
 
 Starts the FastAPI backend and the Streamlit UI as child processes of this same
 executable, opens the browser, and shows a small control window (Open / Settings / Quit).
@@ -23,8 +23,12 @@ from src.paths import APP_HOME, APP_NAME, BUNDLE_DIR, ENV_FILE, FROZEN, LOG_DIR,
 
 API_PORT = 8000
 UI_PORT = 8501
-UI_URL = f"http://localhost:{UI_PORT}"
-API_URL = f"http://localhost:{API_PORT}"
+API_HOST = "bavatini-api"
+UI_HOST = "bavatini-lets-learn"
+API_URL = f"http://{API_HOST}:{API_PORT}"
+PREFERRED_UI_URL = f"http://{UI_HOST}/"
+FRONTEND_URL = f"http://{UI_HOST}:{UI_PORT}/"
+FALLBACK_UI_URL = f"http://localhost:{UI_PORT}/"
 
 # Use models bundled with the installer (no download needed on first run).
 _models = BUNDLE_DIR / "hf_cache"
@@ -32,6 +36,14 @@ if _models.exists():
     os.environ.setdefault("HF_HOME", str(_models))
     os.environ.setdefault("HF_HUB_OFFLINE", "1")
     os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
+
+
+def _host_resolves_local(host: str) -> bool:
+    """Return True if host resolves to a loopback (127.x.x.x) address."""
+    try:
+        return socket.gethostbyname(host).startswith("127.")
+    except OSError:
+        return False
 
 
 # ── worker modes (this executable re-invoked as a child) ─────────────────────
@@ -48,17 +60,18 @@ def run_worker(kind: str) -> None:
     else:
         from src.frontend import server
 
-        server.main(
-            [
-                str(BUNDLE_DIR / "src" / "frontend" / "index.py"),
-                "--global.developmentMode", "false",
-                "--server.port", str(UI_PORT),
-                "--server.address", "127.0.0.1",
-                "--server.headless", "true",
-                "--browser.gatherUsageStats", "false",
-                "--client.toolbarMode", "viewer",
-            ]
-        )
+        args = [
+            str(BUNDLE_DIR / "src" / "frontend" / "index.py"),
+            "--global.developmentMode", "false",
+            "--server.port", str(UI_PORT),
+            "--server.address", "127.0.0.1",
+            "--server.headless", "true",
+            "--browser.gatherUsageStats", "false",
+            "--client.toolbarMode", "viewer",
+        ]
+        if _host_resolves_local(UI_HOST):
+            args.extend(["--browser.serverAddress", UI_HOST])
+        server.main(args)
 
 
 # ── configuration ────────────────────────────────────────────────────────────
@@ -185,13 +198,26 @@ class Services:
         return bool(self.procs) and all(p.poll() is None for p in self.procs)
 
 
+def resolve_ui_url() -> str:
+    """Return http://<UI_HOST>/ when hosts + port 80 forwarding are active, else fallback."""
+    try:
+        with urllib.request.urlopen(f"{PREFERRED_URL}_stcore/health", timeout=1.5) as resp:
+            if resp.status == 200:
+                return PREFERRED_UI_URL
+    except Exception:
+        pass
+    if _host_resolves_local(UI_HOST):
+        return FRONTEND_URL
+    return FALLBACK_UI_URL
+
+
 def _wait_ready(services: Services, timeout: int = 300) -> bool:
     deadline = time.time() + timeout
     while time.time() < deadline:
         if not services.alive():
             return False
         try:
-            urllib.request.urlopen(f"{API_URL}/health", timeout=2)
+            urllib.request.urlopen(f"http://127.0.0.1:{API_PORT}/health", timeout=2)
             if _port_open(UI_PORT):
                 return True
         except Exception:
@@ -207,7 +233,7 @@ def main() -> None:
     seed_user_data()
 
     if _port_open(UI_PORT) or _port_open(API_PORT):  # already running -> just open it
-        webbrowser.open(UI_URL)
+        webbrowser.open(resolve_ui_url())
         return
 
     if not _is_configured() and not show_settings():
@@ -215,6 +241,7 @@ def main() -> None:
 
     services = Services()
     services.start()
+    active_url = {"value": PREFERRED_UI_URL}
 
     root = tk.Tk()
     root.title(APP_NAME)
@@ -223,9 +250,9 @@ def main() -> None:
     status = tk.StringVar(value="Starting... first launch may take a minute.")
     frm = ttk.Frame(root, padding=16)
     frm.pack(fill="both", expand=True)
-    ttk.Label(frm, text=f"{APP_NAME} - Let's Learn", font=("", 12, "bold")).pack(pady=(0, 6))
+    ttk.Label(frm, text=f"{APP_NAME} - Powered by Bavatini", font=("", 12, "bold")).pack(pady=(0, 6))
     ttk.Label(frm, textvariable=status, wraplength=280).pack(pady=(0, 10))
-    open_btn = ttk.Button(frm, text="Open in browser", command=lambda: webbrowser.open(UI_URL), state="disabled")
+    open_btn = ttk.Button(frm, text="Open in browser", command=lambda: webbrowser.open(active_url["value"]), state="disabled")
     open_btn.pack(fill="x", pady=2)
 
     def settings():
@@ -250,9 +277,11 @@ def main() -> None:
     def wait_and_open(open_browser: bool = True) -> None:
         ok = _wait_ready(services)
         if ok:
-            root.after(0, lambda: (status.set(f"Running at {UI_URL}"), open_btn.config(state="normal")))
+            url = resolve_ui_url()
+            active_url["value"] = url
+            root.after(0, lambda: (status.set(f"Running at {url}"), open_btn.config(state="normal")))
             if open_browser:
-                webbrowser.open(UI_URL)
+                webbrowser.open(url)
         else:
             root.after(
                 0,

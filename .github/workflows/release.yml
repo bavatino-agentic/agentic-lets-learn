@@ -23,7 +23,7 @@ jobs:
 
       - name: Verify bundled prompts exist
         shell: bash
-        run: test -d data/prompts/cooking || (echo "data/prompts/cooking missing (it is gitignored) - commit it or restore it before releasing" && exit 1)
+        run: test -f data/prompts/system.txt && test -f data/prompts/user_template.txt
 
       - name: Build (Windows)
         if: runner.os == 'Windows'
@@ -44,7 +44,7 @@ jobs:
         with:
           name: installer-${{ matrix.os }}
           path: |
-            dist/Bavatini-Setup.exe
+            dist/Lets-Learn-Setup.exe
             dist/*.dmg
 
       - name: Attach to release
@@ -52,5 +52,5 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            dist/Bavatini-Setup.exe
+            dist/Lets-Learn-Setup.exe
             dist/*.dmg
