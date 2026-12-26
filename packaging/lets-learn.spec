@@ -31,7 +31,7 @@ for dirpath, _dirs, files in os.walk(os.path.join(ROOT, "src")):
     for f in files:
         if f.endswith(".py"):
             hiddenimports.append(rel if f == "__init__.py" else f"{rel}.{f[:-3]}")
-hiddenimports += ["tkinter", "uvicorn.logging", "uvicorn.loops.auto", "uvicorn.protocols.http.auto",
+hiddenimports += ["tkinter", "PIL.ImageTk", "PIL._tkinter_finder", "uvicorn.logging", "uvicorn.loops.auto", "uvicorn.protocols.http.auto",
                   "uvicorn.protocols.websockets.auto", "uvicorn.lifespan.on"]
 
 # Application files (exclude local user uploads in data/dataset/records/)
@@ -65,7 +65,7 @@ if sys.platform == "darwin":
         info_plist={
             "CFBundleDisplayName": "Lets Learn",
             "CFBundleName": "Lets Learn",
-            "CFBundleShortVersionString": "1.3.2",
+            "CFBundleShortVersionString": "1.3.3",
             "NSHighResolutionCapable": True,
             "LSUIElement": False,
         },

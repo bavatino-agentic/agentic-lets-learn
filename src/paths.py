@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 APP_NAME = "Lets Learn"
-APP_VERSION = "1.3.2"
+APP_VERSION = "1.3.3"
 FROZEN = bool(getattr(sys, "frozen", False))
 
 BUNDLE_DIR = (

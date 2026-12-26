@@ -1,7 +1,7 @@
 ; Inno Setup script - produces dist\Lets-Learn-Setup.exe
 ; Configures http://bavatini-lets-learn/ and http://bavatini-api:8000 (hosts entry + port 80 -> 8501 forwarding) during install and removes them on uninstall.
 #define AppName "Lets Learn"
-#define AppVersion "1.3.2"
+#define AppVersion "1.3.3"
 
 [Setup]
 AppId={{D9E3C4A6-7F5B-4C8D-9A43-6E0F2C9F3D57}
