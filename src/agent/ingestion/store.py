@@ -900,7 +900,7 @@ class ManualUploadStore:
             raise ValueError("category must contain letters or digits")
         source_stem = Path(self._safe_filename(source_filename)).stem
         filename = f"{source_stem or 'upload'}.txt"
-        output_dir = self.dataset_dir / "record" / category
+        output_dir = self.dataset_dir / "records" / category
         output_dir.mkdir(parents=True, exist_ok=True)
         return output_dir / filename
 
@@ -1152,13 +1152,13 @@ def _utc_now() -> str:
 
 
 def optimize_local_storage() -> dict:
-    """Compact upload/chat storage and enable NTFS compression on record/ on Windows."""
+    """Compact upload/chat storage and enable NTFS compression on records/ on Windows."""
     from src.api import chat_history
 
     upload_result = ManualUploadStore().compact_storage()
     chat_before, chat_after = chat_history.compact()
     ntfs_compressed = False
-    record_dir = DATASET_DIR / "record"
+    record_dir = DATASET_DIR / "records"
     if os.name == "nt" and record_dir.exists():
         try:
             proc = subprocess.run(
@@ -1194,6 +1194,6 @@ if __name__ == "__main__":
         f"{summary['chat_db_bytes_after'] / 1024:.1f} KB"
     )
     print(
-        f"NTFS compression on data/dataset/record: "
+        f"NTFS compression on data/dataset/records: "
         f"{'enabled' if summary['ntfs_compressed_record_dir'] else 'skipped'}"
     )

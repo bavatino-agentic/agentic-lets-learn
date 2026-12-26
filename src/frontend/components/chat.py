@@ -631,7 +631,7 @@ def _render_welcome() -> None:
         return
     st.markdown(
         '<div class="main-header">'
-            '<span class="welcome-eyebrow">Bavatino Intelligent Proffessional Assistant</span>'
+            '<span class="welcome-eyebrow">Bavatini Intelligent Professional Assistant</span>'
             '<span class="welcome-title">Hello friend,<br>'
                 "<span>let's learn.</span></span>"
             "<span class=\"main-subtitle\">"

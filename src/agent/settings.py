@@ -4,10 +4,13 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-BASE_DIR = Path(__file__).resolve().parents[2]
-load_dotenv(BASE_DIR / ".env")
+from src.paths import DATA_DIR, ENV_FILE, seed_user_data
 
-DATA_DIR = BASE_DIR / "data"
+BASE_DIR = Path(__file__).resolve().parents[2]
+seed_user_data()
+load_dotenv(ENV_FILE)
+
+
 DATASET_DIR = DATA_DIR / "dataset"
 SYSTEM_DATASET_DIR = DATASET_DIR / "system"
 EDGE_CASES_FILE = SYSTEM_DATASET_DIR / "edge_cases.json"
@@ -42,5 +45,5 @@ TEMPERATURE = 0.0
 MAX_TOKENS = 4000
 RETRY_MAX_TOKENS = 6000
 
-INDEX_DIR.mkdir(exist_ok=True)
+INDEX_DIR.mkdir(parents=True, exist_ok=True)
 UPLOAD_DIR.mkdir(exist_ok=True)

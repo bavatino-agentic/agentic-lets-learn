@@ -7,8 +7,10 @@ from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 
+from src.paths import DATA_DIR
 
-DATABASE_PATH = Path(__file__).resolve().parents[2] / "data" / "chat_history.sqlite3"
+
+DATABASE_PATH = DATA_DIR / "chat_history.sqlite3"
 
 
 def _connect():

@@ -64,11 +64,14 @@ if not llm_base_url or not llm_model:
 # ── Configuration ─────────────────────────────────────────────────────────────
 API_PORT       = 8000
 STREAMLIT_PORT = 8501
-API_URL        = f"http://localhost:{API_PORT}"
-FRONTEND_URL   = f"http://localhost:{STREAMLIT_PORT}"
+API_HOST       = "bavatini-api"
+UI_HOST        = "bavatini-lets-learn"
+API_URL        = f"http://{API_HOST}:{API_PORT}"
+PREFERRED_URL  = f"http://{UI_HOST}/"
+FRONTEND_URL   = f"http://{UI_HOST}:{STREAMLIT_PORT}/"
 
 print("\n" +"=" * 55)
-print("  Let's Cook - Intelligent Proffessional Assistant.")
+print("  Let's Cook - Powered by Intelligent Professional Assistant")
 print("=" * 55 + "\n")
 
 _child_processes: list[subprocess.Popen] = []
@@ -118,21 +121,50 @@ def start_api() -> subprocess.Popen:
     return proc
 
 
+def _host_resolves_local(host: str) -> bool:
+    """Return True if host resolves to a loopback (127.x.x.x) address."""
+    try:
+        return socket.gethostbyname(host).startswith("127.")
+    except OSError:
+        return False
+
+
 def start_streamlit() -> subprocess.Popen:
     """Start the Streamlit frontend."""
-    proc = subprocess.Popen(
-        [
-            sys.executable, "-m", "src.frontend.server",
-            str(project_dir / "src" / "frontend" / "index.py"),
-            "--server.port", str(STREAMLIT_PORT),
-            "--server.headless", "true",
-            "--browser.gatherUsageStats", "false",
-            "--client.toolbarMode", "viewer",
-        ],
-        cwd=str(project_dir),
-    )
+    cmd = [
+        sys.executable, "-m", "src.frontend.server",
+        str(project_dir / "src" / "frontend" / "index.py"),
+        "--server.port", str(STREAMLIT_PORT),
+        "--server.headless", "true",
+        "--browser.gatherUsageStats", "false",
+        "--client.toolbarMode", "viewer",
+    ]
+    if _host_resolves_local(UI_HOST):
+        cmd.extend(["--browser.serverAddress", UI_HOST])
+    proc = subprocess.Popen(cmd, cwd=str(project_dir))
     _child_processes.append(proc)
     return proc
+
+
+def _resolve_api_url() -> str:
+    """Return http://bavatini-api:8000 when the hostname resolves locally, else localhost."""
+    if _host_resolves_local(API_HOST):
+        return API_URL
+    return f"http://localhost:{API_PORT}"
+
+
+def _resolve_frontend_url() -> str:
+    """Return http://<UI_HOST>/ when hosts + port 80 forwarding are active, else fallback."""
+    import urllib.request
+    try:
+        with urllib.request.urlopen(f"{PREFERRED_URL}_stcore/health", timeout=1.5) as resp:
+            if resp.status == 200:
+                return PREFERRED_URL
+    except Exception:
+        pass
+    if _host_resolves_local(UI_HOST):
+        return FRONTEND_URL
+    return f"http://localhost:{STREAMLIT_PORT}/"
 
 
 def wait_for_api(api_proc: subprocess.Popen, timeout=60):
@@ -144,7 +176,7 @@ def wait_for_api(api_proc: subprocess.Popen, timeout=60):
             issue_logger.error("API server exited with status %s", api_proc.returncode)
             return False
         try:
-            urllib.request.urlopen(f"{API_URL}/health", timeout=2)
+            urllib.request.urlopen(f"http://127.0.0.1:{API_PORT}/health", timeout=2)
             return True
         except Exception:
             time.sleep(1)
@@ -174,8 +206,9 @@ try:
         print("ERROR: API did not start in time. Check for errors above.")
         sys.exit(1)
 
-    print(f"API ready at {API_URL}")
-    print(f"API docs at {API_URL}/docs")
+    api_url = _resolve_api_url()
+    print(f"API ready at {api_url}")
+    print(f"API docs at {api_url}/docs")
 
     # ── Start Streamlit process ───────────────────────────────────────────────
     print()
@@ -189,13 +222,15 @@ try:
         print(f"ERROR: Chatbot UI failed to start (exit code {ui_proc.returncode}). Check errors above.")
         sys.exit(1)
 
+    frontend_url = _resolve_frontend_url()
+    api_url = _resolve_api_url()
     print("\n" + "=" * 55)
-    print(f"  Chatbot:  {FRONTEND_URL}")
-    print(f"  API docs: {API_URL}/docs")
+    print(f"  Chatbot:  {frontend_url}")
+    print(f"  API docs: {api_url}/docs")
     print("\n     *Press Ctrl+C to stop.")
     print("=" * 55 + "\n")
 
-    webbrowser.open(FRONTEND_URL)
+    webbrowser.open(frontend_url)
 
     # ── Keep running ──────────────────────────────────────────────────────────
     while True:

@@ -7,16 +7,16 @@ from pathlib import Path
 import sys
 from typing import Any
 
-APP_TITLE = "Bavatino - Let's Learn"
+APP_TITLE = "Bavatini - Let's Learn"
 
 BOOT_HEAD_SNIPPET = """<script>
 (function () {
   var theme = "light";
   try {
-    var stored = window.localStorage.getItem("bavatino-theme");
+    var stored = window.localStorage.getItem("bavatini-theme");
     if (stored === "dark" || stored === "light") {
       theme = stored;
-    } else if (/(?:^|;\\s*)bavatino-theme=dark(?:;|$)/.test(document.cookie || "")) {
+    } else if (/(?:^|;\\s*)bavatini-theme=dark(?:;|$)/.test(document.cookie || "")) {
       theme = "dark";
     }
   } catch (_err) {}
@@ -24,7 +24,7 @@ BOOT_HEAD_SNIPPET = """<script>
   document.documentElement.style.colorScheme = theme;
 })();
 </script>
-<style id="bavatino-boot-style">
+<style id="bavatini-boot-style">
 html,
 body,
 #root {
@@ -39,22 +39,22 @@ html[data-theme="dark"] #root {
   color: #F5F0FF;
 }
 
-html:not([data-bavatino-ready="true"]) [data-testid="stApp"],
-html:not([data-bavatino-ready="true"]) [data-testid="stAppViewContainer"],
-html:not([data-bavatino-ready="true"]) .stMain,
-html:not([data-bavatino-ready="true"]) [data-testid="stMainBlockContainer"],
-html:not([data-bavatino-ready="true"]) [data-testid="stBottom"],
-html:not([data-bavatino-ready="true"]) [data-testid="stBottom"] > div {
+html:not([data-bavatini-ready="true"]) [data-testid="stApp"],
+html:not([data-bavatini-ready="true"]) [data-testid="stAppViewContainer"],
+html:not([data-bavatini-ready="true"]) .stMain,
+html:not([data-bavatini-ready="true"]) [data-testid="stMainBlockContainer"],
+html:not([data-bavatini-ready="true"]) [data-testid="stBottom"],
+html:not([data-bavatini-ready="true"]) [data-testid="stBottom"] > div {
   background-color: #F4F2F8 !important;
   color: #22143D !important;
 }
 
-html[data-theme="dark"]:not([data-bavatino-ready="true"]) [data-testid="stApp"],
-html[data-theme="dark"]:not([data-bavatino-ready="true"]) [data-testid="stAppViewContainer"],
-html[data-theme="dark"]:not([data-bavatino-ready="true"]) .stMain,
-html[data-theme="dark"]:not([data-bavatino-ready="true"]) [data-testid="stMainBlockContainer"],
-html[data-theme="dark"]:not([data-bavatino-ready="true"]) [data-testid="stBottom"],
-html[data-theme="dark"]:not([data-bavatino-ready="true"]) [data-testid="stBottom"] > div {
+html[data-theme="dark"]:not([data-bavatini-ready="true"]) [data-testid="stApp"],
+html[data-theme="dark"]:not([data-bavatini-ready="true"]) [data-testid="stAppViewContainer"],
+html[data-theme="dark"]:not([data-bavatini-ready="true"]) .stMain,
+html[data-theme="dark"]:not([data-bavatini-ready="true"]) [data-testid="stMainBlockContainer"],
+html[data-theme="dark"]:not([data-bavatini-ready="true"]) [data-testid="stBottom"],
+html[data-theme="dark"]:not([data-bavatini-ready="true"]) [data-testid="stBottom"] > div {
   background-color: #120E1B !important;
   color: #F5F0FF !important;
 }
@@ -70,20 +70,20 @@ footer,
   display: none !important;
 }
 
-html:not([data-bavatino-ready="true"]) [data-testid="stHeader"],
-html:not([data-bavatino-ready="true"]) [data-testid="stToolbar"],
-html:not([data-bavatino-ready="true"]) [data-testid="stStatusWidget"],
-html:not([data-bavatino-ready="true"]) [data-testid="stBottom"],
-html:not([data-bavatino-ready="true"]) [data-testid="stSidebar"],
-html:not([data-bavatino-ready="true"]) [data-testid="stSidebarCollapsedControl"],
-html:not([data-bavatino-ready="true"]) [data-testid="stExpandSidebarButton"] {
+html:not([data-bavatini-ready="true"]) [data-testid="stHeader"],
+html:not([data-bavatini-ready="true"]) [data-testid="stToolbar"],
+html:not([data-bavatini-ready="true"]) [data-testid="stStatusWidget"],
+html:not([data-bavatini-ready="true"]) [data-testid="stBottom"],
+html:not([data-bavatini-ready="true"]) [data-testid="stSidebar"],
+html:not([data-bavatini-ready="true"]) [data-testid="stSidebarCollapsedControl"],
+html:not([data-bavatini-ready="true"]) [data-testid="stExpandSidebarButton"] {
   opacity: 0 !important;
   visibility: hidden !important;
   pointer-events: none !important;
-  animation: bavatino-boot-reveal 1ms linear 2.5s forwards;
+  animation: bavatini-boot-reveal 1ms linear 2.5s forwards;
 }
 
-@keyframes bavatino-boot-reveal {
+@keyframes bavatini-boot-reveal {
   to {
     opacity: 1;
     visibility: visible;
@@ -97,7 +97,7 @@ html:not([data-bavatino-ready="true"]) [data-testid="stExpandSidebarButton"] {
 def inject_boot_shell(html: str) -> str:
     """Inject the pre-CSS boot script/style and app title into Streamlit's index.html."""
     updated = html.replace("<title>Streamlit</title>", f"<title>{APP_TITLE}</title>")
-    if "bavatino-boot-style" in updated:
+    if "bavatini-boot-style" in updated:
         return updated
     head_close = updated.lower().find("</head>")
     if head_close != -1:
@@ -113,7 +113,7 @@ def install_preload_html_patch() -> bool:
     except (ImportError, AttributeError):
         return False
 
-    if getattr(starlette_static_routes, "_bavatino_preload_patched", False):
+    if getattr(starlette_static_routes, "_bavatini_preload_patched", False):
         return True
 
     original_factory = getattr(
@@ -157,7 +157,7 @@ def install_preload_html_patch() -> bool:
         return handler
 
     starlette_static_routes.create_streamlit_static_handler = _wrapped_factory
-    starlette_static_routes._bavatino_preload_patched = True
+    starlette_static_routes._bavatini_preload_patched = True
     return True
 
 

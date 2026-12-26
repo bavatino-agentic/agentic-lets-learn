@@ -1,9 +1,9 @@
 
 # Let's Learn - Agentic Knowledge Platform
 
-**Powered by Bavatino, an Intelligent Professional Assistant.**
+**Powered by Bavatini, an Intelligent Professional Assistant.**
 
-Bavatino is designed to serve as your Learning Professional and Personal Assistant, bridging structured education with everyday personal life. Powered by an advanced Agentic Platform, Bavatino goes beyond passive chat responses to act as a proactive learning and life partner. Whether you are guiding complex learning programs or organizing daily routines, it dynamically pulls context from documents, knowledge, calendars, and live sources to support instructional synthesis, planning, scheduling, task execution, and reporting—giving you time and mental clarity.
+Bavatini is designed to serve as your Learning Professional and Personal Assistant, bridging structured education with everyday personal life. Powered by an advanced Agentic Platform, Bavatini goes beyond passive chat responses to act as a proactive learning and life partner. Whether you are guiding complex learning programs or organizing daily routines, it dynamically pulls context from documents, knowledge, calendars, and live sources to support instructional synthesis, planning, scheduling, task execution, and reporting—giving you time and mental clarity.
 
 ---
 
@@ -17,11 +17,9 @@ lets-learn/
 │   │   │   ├── edge_cases.json
 │   │   │   ├── policies.json
 │   │   │   ├── suggestions.json        <- Welcome-screen suggestions
-│   │   │   ├── pricing/
 │   │   │   ├── features/
 │   │   │   ├── product/
-│   │   │   └── troubleshooting/
-│   │   └── record/                     <- Approved manual uploads
+│   │   └── records/                    <- Approved manual uploads
 │   ├── prompts/
 │   │   ├── cooking/
 │   │   ├── system.txt
@@ -176,16 +174,16 @@ That is it. This single command:
 
 ### Text-to-speech API
 
-`POST /tts` converts text to streamed MP3 audio using Microsoft Edge TTS (`EdgeTTSProvider`) and requires an internet connection. It supports **75 languages** across **142 regional locales** and **309 neural voices** (see [text_to_speech.txt](data/dataset/faq/features/text_to_speech.txt) for the full language list). Any supported voice can be passed via the `voice` parameter; the default voice is `en-US-AriaNeural` at speed `0.9` (`speed` ranges from `0.5` to `2.0`). Text is cleaned of Markdown before synthesis and limited to 5,000 characters. For example:
+`POST /tts` converts text to streamed MP3 audio using Microsoft Edge TTS (`EdgeTTSProvider`) and requires an internet connection. It supports **5 languages**: **English (default)**, Vietnamese, French, Japanese, and Chinese (see [text_to_speech.txt](data/dataset/faq/features/text_to_speech.txt)). The `voice` parameter accepts `auto` (default — detects the answer language), a language code (`en`, `vi`, `fr`, `ja`, `zh`), or an Edge neural voice ID from those languages; other languages return `422`. The default English voice is `en-US-AriaNeural` at speed `0.9` (`speed` ranges from `0.5` to `2.0`). Text is cleaned of Markdown before synthesis and limited to 5,000 characters. For example:
 
 ```powershell
 Invoke-WebRequest -Method Post -Uri http://localhost:8000/tts `
   -ContentType 'application/json' `
-  -Body '{"text":"Hello from Bavatino","voice":"en-US-AriaNeural","speed":0.9}' `
+  -Body '{"text":"Hello from Bavatini","voice":"en-US-AriaNeural","speed":0.9}' `
   -OutFile speech.mp3
 ```
 
-In the chat UI, each assistant answer includes a compact play button at the bottom-right aligned with the `Source:` line (using the default `en-US-AriaNeural` voice). It speaks only the main answer content (filtering out `Source:` lines, lead-in transitions, and trailing notes/disclaimers), caches up to 20 recent answers client-side for instant replay, and expands while playing or paused into an inline control bar with **Speed** (`0.75x`, `0.9x`, `1x`, `1.25x`, `1.5x`, `1.75x`, `2x`; live pitch-preserved adjustment), **Rewind 10s**, **Forward 10s**, **Stop**, and **Play / Pause / Resume**.
+In the chat UI, each assistant answer includes a compact play button at the bottom-right aligned with the `Source:` line (automatically using the English, Vietnamese, French, Japanese, or Chinese voice that matches the answer; English by default). It speaks only the main answer content (filtering out `Source:` lines, lead-in transitions, and trailing notes/disclaimers), caches up to 20 recent answers client-side for instant replay, and expands while playing or paused into an inline control bar with **Speed** (`0.75x`, `0.9x`, `1x`, `1.25x`, `1.5x`, `1.75x`, `2x`; live pitch-preserved adjustment), **Rewind 10s**, **Forward 10s**, **Stop**, and **Play / Pause / Resume**.
 
 The service sends the text to Microsoft. Completed audio is cached server-side under `data/tts_cache/` for instant replay across refreshes and restarts, with LRU eviction bounded by `TTS_CACHE_MAX_MB` (default `50`) and `TTS_CACHE_MAX_FILES` (default `200`). If the provider fails after streaming has started, the audio response may be incomplete and is not cached. A `LocalTTSProvider` placeholder (`TTS_BACKEND=local`) is reserved for future offline engines (such as Kokoro-82M or Piper) and currently returns HTTP `503`.
 
@@ -201,11 +199,11 @@ The Streamlit **Knowledge Uploads** panel, available from the chat composer, sup
 
 4.Requires an HR reviewer to approve or reject the staged extraction.
 
-5.Writes approved content as section-aware text into `data/dataset/record/<category>/<original-name>.txt` and refreshes ChromaDB, BGE embeddings, BM25, and reranking. The original uploaded extension is replaced with `.txt`; the filename stem and category are preserved.
+5.Writes approved content as section-aware text into `data/dataset/records/<category>/<original-name>.txt` and refreshes ChromaDB, BGE embeddings, BM25, and reranking. The original uploaded extension is replaced with `.txt`; the filename stem and category are preserved.
 
 6.Persists approval events in `data/upload_audit.jsonl` and `data/manual_uploads.sqlite3`.
 
-Built-in knowledge belongs under `data/dataset/system/<category>/`. Approved manual uploads belong under `data/dataset/record/<category>/`. Existing approved records using legacy locations are reconciled to this structure when the application starts.
+Built-in knowledge belongs under `data/dataset/system/<category>/`. Approved manual uploads belong under `data/dataset/records/<category>/`. Existing approved records using legacy locations are reconciled to this structure when the application starts.
 
 Aggregate operational questions such as "How many pending dataset uploads are there?" use an allowlisted SQL tool. The model cannot submit arbitrary SQL.
 
@@ -296,7 +294,7 @@ The index automatically rebuilds when files under `data/dataset/` change. Add fa
 
 \- **Index:** 47 chunks loaded from the persistent ChromaDB index
 
-\- **Evaluation set:** 2 pricing-policy golden cases
+\- **Evaluation set:** 2 feature golden cases (text-to-speech languages, calendar integration)
 
 | Metric | Result | Definition |
 | --- | ---: | --- |
@@ -314,8 +312,8 @@ The index automatically rebuilds when files under `data/dataset/` change. Add fa
 
 | Question | Expected source | Expected answer evidence | Result |
 | --- | --- | --- | --- |
-| How many projects on the free tier? | `free_tier_limits` | `3 active projects` | Pass |
-| Does the free tier include Jira integration? | `free_tier_limits` | `Pro or Enterprise` | Pass |
+| Which languages does text-to-speech support? | `text_to_speech` | `Vietnamese` | — |
+| Is Google Calendar sync available on the Free plan? | `integrations` | `Free` | — |
 
 ### Reproduce
 
@@ -325,7 +323,7 @@ The index automatically rebuilds when files under `data/dataset/` change. Add fa
 
 ### Interpretation and limitations
 
-The result confirms the current pricing scenarios retrieve the intended source and produce the expected factual phrases. It is a small, local regression baseline rather than a statistically representative quality benchmark.
+Re-run the evaluation to confirm the feature scenarios retrieve the intended source and produce the expected factual phrases. It is a small, local regression baseline rather than a statistically representative quality benchmark.
 
 \- Retrieval is reported as a document-level hit rate because every case has one expected document; it is not mean average precision or recall at the chunk level.
 
@@ -391,7 +389,7 @@ The application accepts any OpenAI-compatible API through these variables:
 | What to change | Where |
 | -------------- | ------- |
 | System documents | Add `.txt` files under `data/dataset/system/<category>/` |
-| Uploaded documents | Use the Knowledge Uploads flow; approved files are stored under `data/dataset/record/<category>/` |
+| Uploaded documents | Use the Knowledge Uploads flow; approved files are stored under `data/dataset/records/<category>/` |
 | Chunk size | CHUNK_SIZE in src/agent/settings.py (300 for short support documents, 600 for longer docs) |
 | Product name | product_name= in src/agent/rag/pipeline.py query() method |
 | Persona + rules | Edit data/prompts/system.txt |
