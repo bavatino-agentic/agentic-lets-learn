@@ -659,10 +659,6 @@ body:has(.st-key-knowledge_upload_drawer) .st-key-open_upload_popup {
     gap: 8px;
 }
 
-.st-key-knowledge_upload_drawer [data-testid="stProgress"] > div > div > div > div {
-    background-color: var(--brand-purple) !important;
-}
-
 .st-key-knowledge_upload_drawer [data-testid="stFileUploaderDropzone"] small,
 .st-key-knowledge_upload_drawer [data-testid="stFileUploaderDropzoneInstructions"],
 .st-key-knowledge_upload_drawer [data-testid="stFileUploaderDropzoneInstructions"] * {
@@ -1119,6 +1115,15 @@ body[data-theme="dark"] .st-key-knowledge_upload_drawer [data-testid="stExpander
 .upload-extract-dots span:nth-child(3) {
     background: var(--brand-cyan);
     animation-delay: 0.4s;
+}
+
+.upload-extract-percent {
+    margin-left: 6px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+    color: var(--brand-purple);
 }
 
 @keyframes bavatino-extract-shimmer {
@@ -2865,6 +2870,10 @@ body[data-theme="dark"] .upload-extract-label {
     background-clip: text;
     color: transparent !important;
     -webkit-text-fill-color: transparent !important;
+}
+
+body[data-theme="dark"] .upload-extract-percent {
+    color: var(--brand-purple-light);
 }
 
 body[data-theme="dark"] .st-key-knowledge_upload_drawer [data-testid="stTextInput"] input,

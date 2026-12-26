@@ -241,9 +241,10 @@ def _submit_batch_review(
 
 
 def _build_extracting_status_html(
-    filename: str, index: int, total: int
+    filename: str, index: int, total: int, percent: int = 0
 ) -> str:
     safe_name = escape(filename)
+    pct = max(0, min(100, int(round(percent))))
     label = (
         f"Extracting ({index}/{total}): {safe_name}"
         if total > 1
@@ -255,6 +256,7 @@ def _build_extracting_status_html(
         '<span class="upload-extract-dots" aria-hidden="true">'
         "<span></span><span></span><span></span>"
         "</span>"
+        f'<span class="upload-extract-percent">{pct}%</span>'
         "</div>"
     )
 
@@ -268,13 +270,14 @@ def _post_upload_with_progress(
     payload: bytes,
     mime_type: str,
     upload_category: str,
-    progress_bar,
+    status_text,
     index: int,
     total: int,
 ):
     outcome: dict = {}
     done = threading.Event()
     started_at = time.monotonic()
+    last_percent = int(round(((index - 1) / total) * 100)) if total > 0 else 0
 
     def _run() -> None:
         try:
@@ -293,12 +296,19 @@ def _post_upload_with_progress(
     worker.start()
 
     while not done.wait(timeout=_EXTRACT_PROGRESS_POLL_SECONDS):
-        if progress_bar is not None and total > 0:
+        if status_text is not None and total > 0:
             elapsed = time.monotonic() - started_at
             slice_fraction = 0.88 * (1.0 - math.exp(-elapsed / 4.0))
-            progress_bar.progress(
-                min(0.99, ((index - 1) + slice_fraction) / total)
-            )
+            fraction = min(0.99, ((index - 1) + slice_fraction) / total)
+            pct = min(99, int(round(fraction * 100)))
+            if pct > last_percent:
+                last_percent = pct
+                status_text.markdown(
+                    _build_extracting_status_html(
+                        filename, index, total, pct
+                    ),
+                    unsafe_allow_html=True,
+                )
 
     if "error" in outcome:
         raise outcome["error"]
@@ -312,15 +322,17 @@ def _extract_uploaded_files(
     total = len(uploaded_files)
     succeeded = False
     with status_slot.container():
-        progress_bar = st.progress(0.0) if total > 0 else None
         status_text = st.empty()
         for index, uploaded_file in enumerate(uploaded_files, start=1):
             filename = uploaded_file.name
             payload = uploaded_file.getvalue()
             mime_type = uploaded_file.type or "application/octet-stream"
+            start_percent = (
+                int(round(((index - 1) / total) * 100)) if total > 0 else 0
+            )
             status_text.markdown(
                 _build_extracting_status_html(
-                    filename, index, total
+                    filename, index, total, start_percent
                 ),
                 unsafe_allow_html=True,
             )
@@ -330,7 +342,7 @@ def _extract_uploaded_files(
                     payload=payload,
                     mime_type=mime_type,
                     upload_category=upload_category,
-                    progress_bar=progress_bar,
+                    status_text=status_text,
                     index=index,
                     total=total,
                 )
@@ -369,8 +381,13 @@ def _extract_uploaded_files(
                             "error": detail or "Dataset extraction failed.",
                         }
                     )
-            if progress_bar is not None:
-                progress_bar.progress(index / total)
+            done_percent = int(round((index / total) * 100)) if total > 0 else 100
+            status_text.markdown(
+                _build_extracting_status_html(
+                    filename, index, total, done_percent
+                ),
+                unsafe_allow_html=True,
+            )
         status_text.empty()
 
     st.session_state.chat_upload_results = results

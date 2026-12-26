@@ -1110,7 +1110,7 @@ class UploadReviewQueueTests(unittest.TestCase):
 
         with patch.object(upload_mod.st, "session_state", fake_session_state), patch.object(
             upload_mod.st, "progress", return_value=fake_progress
-        ), patch.object(
+        ) as progress_factory, patch.object(
             upload_mod.st, "empty", return_value=fake_status_text
         ), patch.object(
             upload_mod.requests, "post", side_effect=responses
@@ -1148,10 +1148,16 @@ class UploadReviewQueueTests(unittest.TestCase):
         self.assertEqual(fake_session_state["upload_file_nonce"], 3)
         load_pending.assert_called_once()
         clear_categories.assert_called_once()
-        self.assertEqual(fake_progress.progress.call_count, 3)
+        progress_factory.assert_not_called()
+        rendered_html = [call.args[0] for call in fake_status_text.markdown.call_args_list]
+        for expected in ("0%", "33%", "67%", "100%"):
+            self.assertTrue(
+                any(f">{expected}<" in html for html in rendered_html),
+                f"Expected {expected} in rendered status updates: {rendered_html}",
+            )
         fake_status_text.empty.assert_called_once()
 
-    def test_extract_uploaded_files_shows_progress_bar_for_single_file(self):
+    def test_extract_uploaded_files_shows_percent_status_without_progress_bar(self):
         from src.frontend.components import upload as upload_mod
 
         fake_files = [
@@ -1193,11 +1199,14 @@ class UploadReviewQueueTests(unittest.TestCase):
             )
 
         self.assertEqual(len(results), 1)
-        progress_factory.assert_called_once_with(0.0)
-        fake_progress.progress.assert_called_with(1.0)
+        progress_factory.assert_not_called()
+        rendered_html = [call.args[0] for call in fake_status_text.markdown.call_args_list]
+        self.assertTrue(any(">0%<" in html for html in rendered_html))
+        self.assertTrue(any(">100%<" in html for html in rendered_html))
         fake_status_text.empty.assert_called_once()
 
     def test_extract_uploaded_files_ticks_progress_while_request_runs(self):
+        import re
         import time
         from src.frontend.components import upload as upload_mod
 
@@ -1245,12 +1254,20 @@ class UploadReviewQueueTests(unittest.TestCase):
             )
 
         self.assertEqual(len(results), 1)
-        progress_factory.assert_called_once_with(0.0)
-        values = [call.args[0] for call in fake_progress.progress.call_args_list]
-        intermediate = [v for v in values if 0.0 < v < 1.0]
-        self.assertTrue(intermediate, f"Expected intermediate progress ticks, got {values}")
+        progress_factory.assert_not_called()
+        values = [
+            int(match.group(1))
+            for call in fake_status_text.markdown.call_args_list
+            for match in re.finditer(
+                r'<span class="upload-extract-percent">(\d+)%</span>',
+                call.args[0],
+            )
+        ]
+        intermediate = [v for v in values if 0 < v < 100]
+        self.assertTrue(intermediate, f"Expected intermediate percent ticks, got {values}")
         self.assertEqual(values, sorted(values))
-        self.assertEqual(values[-1], 1.0)
+        self.assertEqual(values[0], 0)
+        self.assertEqual(values[-1], 100)
         fake_status_text.empty.assert_called_once()
 
     def test_upload_popup_enables_multi_file_uploader(self):
@@ -1323,13 +1340,19 @@ class UploadReviewQueueTests(unittest.TestCase):
         self.assertIn("upload-extract-status", single_html)
         self.assertIn("upload-extract-label", single_html)
         self.assertIn("upload-extract-dots", single_html)
+        self.assertIn('<span class="upload-extract-percent">0%</span>', single_html)
+        self.assertGreater(
+            single_html.index("upload-extract-percent"),
+            single_html.index("upload-extract-dots"),
+        )
         self.assertNotIn("upload-extract-spinner", single_html)
         self.assertNotIn("upload-extract-bar", single_html)
         self.assertIn("Extracting report &lt;&quot;1&quot;&gt;.pdf", single_html)
 
-        multi_html = upload_mod._build_extracting_status_html("part2.pdf", 2, 3)
+        multi_html = upload_mod._build_extracting_status_html("part2.pdf", 2, 3, 67)
         self.assertNotIn("\n", multi_html)
         self.assertIn("Extracting (2/3): part2.pdf", multi_html)
+        self.assertIn('<span class="upload-extract-percent">67%</span>', multi_html)
 
     def test_extract_disables_extract_and_refresh_buttons_while_extracting(self):
         from src.frontend.components import upload as upload_mod
