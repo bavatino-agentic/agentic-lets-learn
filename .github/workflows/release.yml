@@ -1,0 +1,56 @@
+name: Build desktop installers
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+          - os: macos-14      # Apple Silicon
+          - os: macos-13      # Intel
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Verify bundled prompts exist
+        shell: bash
+        run: test -d data/prompts/cooking || (echo "data/prompts/cooking missing (it is gitignored) - commit it or restore it before releasing" && exit 1)
+
+      - name: Build (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          powershell -File packaging\build_windows.ps1
+
+      - name: Build (macOS)
+        if: runner.os == 'macOS'
+        run: bash packaging/build_macos.sh
+        env:
+          PYTHON: python
+          CODESIGN_IDENTITY: ${{ secrets.CODESIGN_IDENTITY }}
+          NOTARY_PROFILE: ${{ secrets.NOTARY_PROFILE }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-${{ matrix.os }}
+          path: |
+            dist/Bavatino-Setup.exe
+            dist/*.dmg
+
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/Bavatino-Setup.exe
+            dist/*.dmg

@@ -14,3 +14,6 @@ __pycache__/
 /data/dataset/record/
 /data/prompts/cooking/
 .ipynb_checkpoints/
+dist/
+build/
+.venv-mac/

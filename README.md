@@ -17,10 +17,8 @@ lets-learn/
 │   │   │   ├── edge_cases.json
 │   │   │   ├── policies.json
 │   │   │   ├── suggestions.json        <- Welcome-screen suggestions
-│   │   │   ├── pricing/
 │   │   │   ├── features/
 │   │   │   ├── product/
-│   │   │   └── troubleshooting/
 │   │   └── record/                     <- Approved manual uploads
 │   ├── prompts/
 │   │   ├── cooking/
@@ -176,7 +174,7 @@ That is it. This single command:
 
 ### Text-to-speech API
 
-`POST /tts` converts text to streamed MP3 audio using Microsoft Edge TTS (`EdgeTTSProvider`) and requires an internet connection. It supports **75 languages** across **142 regional locales** and **309 neural voices** (see [text_to_speech.txt](data/dataset/faq/features/text_to_speech.txt) for the full language list). Any supported voice can be passed via the `voice` parameter; the default voice is `en-US-AriaNeural` at speed `0.9` (`speed` ranges from `0.5` to `2.0`). Text is cleaned of Markdown before synthesis and limited to 5,000 characters. For example:
+`POST /tts` converts text to streamed MP3 audio using Microsoft Edge TTS (`EdgeTTSProvider`) and requires an internet connection. It supports **5 languages**: **English (default)**, Vietnamese, French, Japanese, and Chinese (see [text_to_speech.txt](data/dataset/faq/features/text_to_speech.txt)). The `voice` parameter accepts `auto` (default — detects the answer language), a language code (`en`, `vi`, `fr`, `ja`, `zh`), or an Edge neural voice ID from those languages; other languages return `422`. The default English voice is `en-US-AriaNeural` at speed `0.9` (`speed` ranges from `0.5` to `2.0`). Text is cleaned of Markdown before synthesis and limited to 5,000 characters. For example:
 
 ```powershell
 Invoke-WebRequest -Method Post -Uri http://localhost:8000/tts `
@@ -185,7 +183,7 @@ Invoke-WebRequest -Method Post -Uri http://localhost:8000/tts `
   -OutFile speech.mp3
 ```
 
-In the chat UI, each assistant answer includes a compact play button at the bottom-right aligned with the `Source:` line (using the default `en-US-AriaNeural` voice). It speaks only the main answer content (filtering out `Source:` lines, lead-in transitions, and trailing notes/disclaimers), caches up to 20 recent answers client-side for instant replay, and expands while playing or paused into an inline control bar with **Speed** (`0.75x`, `0.9x`, `1x`, `1.25x`, `1.5x`, `1.75x`, `2x`; live pitch-preserved adjustment), **Rewind 10s**, **Forward 10s**, **Stop**, and **Play / Pause / Resume**.
+In the chat UI, each assistant answer includes a compact play button at the bottom-right aligned with the `Source:` line (automatically using the English, Vietnamese, French, Japanese, or Chinese voice that matches the answer; English by default). It speaks only the main answer content (filtering out `Source:` lines, lead-in transitions, and trailing notes/disclaimers), caches up to 20 recent answers client-side for instant replay, and expands while playing or paused into an inline control bar with **Speed** (`0.75x`, `0.9x`, `1x`, `1.25x`, `1.5x`, `1.75x`, `2x`; live pitch-preserved adjustment), **Rewind 10s**, **Forward 10s**, **Stop**, and **Play / Pause / Resume**.
 
 The service sends the text to Microsoft. Completed audio is cached server-side under `data/tts_cache/` for instant replay across refreshes and restarts, with LRU eviction bounded by `TTS_CACHE_MAX_MB` (default `50`) and `TTS_CACHE_MAX_FILES` (default `200`). If the provider fails after streaming has started, the audio response may be incomplete and is not cached. A `LocalTTSProvider` placeholder (`TTS_BACKEND=local`) is reserved for future offline engines (such as Kokoro-82M or Piper) and currently returns HTTP `503`.
 
@@ -296,7 +294,7 @@ The index automatically rebuilds when files under `data/dataset/` change. Add fa
 
 \- **Index:** 47 chunks loaded from the persistent ChromaDB index
 
-\- **Evaluation set:** 2 pricing-policy golden cases
+\- **Evaluation set:** 2 feature golden cases (text-to-speech languages, calendar integration)
 
 | Metric | Result | Definition |
 | --- | ---: | --- |
@@ -314,8 +312,8 @@ The index automatically rebuilds when files under `data/dataset/` change. Add fa
 
 | Question | Expected source | Expected answer evidence | Result |
 | --- | --- | --- | --- |
-| How many projects on the free tier? | `free_tier_limits` | `3 active projects` | Pass |
-| Does the free tier include Jira integration? | `free_tier_limits` | `Pro or Enterprise` | Pass |
+| Which languages does text-to-speech support? | `text_to_speech` | `Vietnamese` | — |
+| Is Google Calendar sync available on the Free plan? | `integrations` | `Free` | — |
 
 ### Reproduce
 
@@ -325,7 +323,7 @@ The index automatically rebuilds when files under `data/dataset/` change. Add fa
 
 ### Interpretation and limitations
 
-The result confirms the current pricing scenarios retrieve the intended source and produce the expected factual phrases. It is a small, local regression baseline rather than a statistically representative quality benchmark.
+Re-run the evaluation to confirm the feature scenarios retrieve the intended source and produce the expected factual phrases. It is a small, local regression baseline rather than a statistically representative quality benchmark.
 
 \- Retrieval is reported as a document-level hit rate because every case has one expected document; it is not mean average precision or recall at the chunk level.
 

@@ -2,16 +2,16 @@
 
 DEFAULT_GOLDEN_SET = [
     {
-        "question": "How many projects on the free tier?",
-        "answer_contains": ["3 active projects"],
-        "relevant_doc": "free_tier_limits",
-        "category": "pricing",
+        "question": "Which languages does text-to-speech support?",
+        "answer_contains": ["Vietnamese"],
+        "relevant_doc": "text_to_speech",
+        "category": "features",
     },
     {
-        "question": "Does the free tier include Jira integration?",
-        "answer_contains": ["Pro or Enterprise"],
-        "relevant_doc": "free_tier_limits",
-        "category": "pricing",
+        "question": "Is Google Calendar sync available on the Free plan?",
+        "answer_contains": ["Free"],
+        "relevant_doc": "integrations",
+        "category": "features",
     },
 ]
 

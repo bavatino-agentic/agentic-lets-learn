@@ -9,7 +9,9 @@ from typing import AsyncGenerator
 
 import edge_tts
 
-CACHE_DIR = Path(__file__).resolve().parents[2] / "data" / "tts_cache"
+from src.paths import DATA_DIR
+
+CACHE_DIR = DATA_DIR / "tts_cache"
 CACHE_DIR.mkdir(parents=True, exist_ok=True)
 DEFAULT_CACHE_MAX_MB = 50
 DEFAULT_CACHE_MAX_FILES = 200
@@ -44,6 +46,77 @@ def clean_markdown(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
+# ── Supported speech languages ───────────────────────────────────────────────
+# Only these five languages are offered; English is the default/fallback.
+DEFAULT_LANGUAGE = "en"
+LANGUAGE_VOICES = {
+    "en": "en-US-AriaNeural",      # English (default)
+    "vi": "vi-VN-HoaiMyNeural",    # Vietnamese
+    "fr": "fr-FR-DeniseNeural",    # French
+    "ja": "ja-JP-NanamiNeural",    # Japanese
+    "zh": "zh-CN-XiaoxiaoNeural",  # Chinese (Mandarin)
+}
+LANGUAGE_NAMES = {"en": "English", "vi": "Vietnamese", "fr": "French", "ja": "Japanese", "zh": "Chinese"}
+DEFAULT_VOICE = LANGUAGE_VOICES[DEFAULT_LANGUAGE]
+
+_KANA = re.compile(r"[\u3040-\u30ff\u31f0-\u31ff]")
+_HAN = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
+_LATIN = re.compile(r"[A-Za-z\u00c0-\u024f\u1e00-\u1eff]")
+# Letters used by Vietnamese but not French (horn/breve vowels, đ, stacked tone marks).
+_VI_CHARS = re.compile(r"[ăằắẳẵặơờớởỡợưừứửữựđạảấầẩẫậẹẻẽếềểễệỉịọỏốồổỗộụủỳỵỷỹĩũ]", re.IGNORECASE)
+_FR_CHARS = re.compile(r"[éèêëàâçîïôûùüÿœæ«»]", re.IGNORECASE)
+_WORD = re.compile(r"[a-zà-ÿœæ']+", re.IGNORECASE)
+_FR_WORDS = {
+    "le", "la", "les", "un", "une", "des", "du", "de", "et", "est", "sont", "pour", "avec", "dans",
+    "que", "qui", "pas", "vous", "nous", "je", "il", "elle", "ce", "cette", "sur", "mais", "ou", "au",
+    "aux", "votre", "vos", "leur", "très", "être", "avoir", "fait", "comme", "aussi", "c'est", "j'ai",
+}
+_EN_WORDS = {
+    "the", "a", "an", "and", "is", "are", "for", "with", "in", "that", "to", "of", "you", "we", "it",
+    "this", "on", "but", "or", "your", "be", "have", "can", "will", "not", "as", "at", "by", "from",
+}
+
+
+def detect_language(text: str) -> str:
+    """Best-effort detection limited to en/vi/fr/ja/zh; returns English when unsure."""
+    if not text:
+        return DEFAULT_LANGUAGE
+    kana = len(_KANA.findall(text))
+    han = len(_HAN.findall(text))
+    latin = len(_LATIN.findall(text))
+    if kana + han > latin * 0.5 and kana + han >= 2:
+        return "ja" if kana > 0 and kana >= han * 0.1 else "zh"
+    if latin == 0:
+        return DEFAULT_LANGUAGE
+    if len(_VI_CHARS.findall(text)) >= max(2, latin * 0.02):
+        return "vi"
+    words = [w.casefold() for w in _WORD.findall(text)]
+    fr = sum(w in _FR_WORDS for w in words)
+    en = sum(w in _EN_WORDS for w in words)
+    if fr > en and (fr >= 2 or _FR_CHARS.search(text)):
+        return "fr"
+    return DEFAULT_LANGUAGE
+
+
+def resolve_voice(voice: str | None, text: str) -> str:
+    """Map a requested voice/language to an allowed voice.
+
+    Accepts "auto" (detect from text), a language code (en, vi, fr, ja, zh), or a full
+    Edge voice id from one of those languages (e.g. en-GB-SoniaNeural). Other languages
+    raise ValueError.
+    """
+    requested = (voice or "auto").strip()
+    key = requested.casefold()
+    if key in {"auto", "default", ""}:
+        return LANGUAGE_VOICES[detect_language(text)]
+    if key in LANGUAGE_VOICES:
+        return LANGUAGE_VOICES[key]
+    if key.split("-", 1)[0] in LANGUAGE_VOICES and key.endswith("neural"):
+        return requested
+    supported = ", ".join(LANGUAGE_NAMES.values())
+    raise ValueError(f"Unsupported TTS voice or language. Supported languages: {supported}.")
+
+
 class TTSProvider(ABC):
     @abstractmethod
     def media_type(self) -> str:
@@ -68,7 +141,7 @@ class EdgeTTSProvider(TTSProvider):
     async def stream(self, text: str, voice: str, speed: float) -> AsyncGenerator[bytes, None]:
         communicate = edge_tts.Communicate(
             text=text,
-            voice=voice or "en-US-AriaNeural",  # e.g., en-US-GuyNeural, vi-VN-HoaiMyNeural
+            voice=voice or DEFAULT_VOICE,
             rate=self._speed_to_rate(speed),
         )
         async for chunk in communicate.stream():

@@ -5,7 +5,10 @@ import threading
 from pathlib import Path
 
 
-ISSUE_LOG_PATH = Path(__file__).resolve().parents[2] / "issue.log"
+from src.paths import LOG_DIR
+
+LOG_DIR.mkdir(parents=True, exist_ok=True)
+ISSUE_LOG_PATH = LOG_DIR / "issue.log"
 _handler_lock = threading.Lock()
 
 

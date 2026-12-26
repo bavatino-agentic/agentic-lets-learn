@@ -10,13 +10,13 @@
     "category": "features"
   },
   {
-    "label": "Learning Plans",
-    "question": "What course limits, storage, and study tools are included in the Free, Plus, School, and Enterprise plans?",
-    "category": "pricing"
+    "label": "Calendar & LMS",
+    "question": "How do the Google Calendar, Outlook, and LMS integrations keep my class schedule in sync?",
+    "category": "features"
   },
   {
-    "label": "Notes & Sync",
-    "question": "How can I fix LMS or calendar sync issues and recover deleted study notes?",
-    "category": "troubleshooting"
+    "label": "Listen to Answers",
+    "question": "Which languages can Bavatino read answers aloud in?",
+    "category": "features"
   }
 ]

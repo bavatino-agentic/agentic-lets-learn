@@ -27,21 +27,22 @@ To keep listening focused and natural, Bavatino cleans each answer before sendin
 
 ## Supported Languages and Voices
 
-The implemented Microsoft Edge Neural TTS service supports **75 languages** across **142 regional locales** and **309 neural voices** (verified from the live `edge-tts` voice catalog).
+Bavatino's voice playback supports **5 languages**. All other languages are not available for text-to-speech.
 
-The **75 supported languages** are:
+| Language | Voice ID | Notes |
+| --- | --- | --- |
+| English | `en-US-AriaNeural` | **Default** voice and fallback |
+| Vietnamese | `vi-VN-HoaiMyNeural` | |
+| French | `fr-FR-DeniseNeural` | |
+| Japanese | `ja-JP-NanamiNeural` | |
+| Chinese (Mandarin) | `zh-CN-XiaoxiaoNeural` | |
 
-Afrikaans, Albanian, Amharic, Arabic, Azerbaijani, Bengali (Bangla), Bosnian, Bulgarian, Burmese, Catalan, Chinese, Croatian, Czech, Danish, Dutch, English, Estonian, Filipino, Finnish, French, Galician, Georgian, German, Greek, Gujarati, Hebrew, Hindi, Hungarian, Icelandic, Indonesian, Inuktitut, Irish, Italian, Japanese, Javanese, Kannada, Kazakh, Khmer, Korean, Lao, Latvian, Lithuanian, Macedonian, Malay, Malayalam, Maltese, Marathi, Mongolian, Nepali, Norwegian, Pashto, Persian, Polish, Portuguese, Romanian, Russian, Serbian, Sinhala, Slovak, Slovenian, Somali, Spanish, Sundanese, Swahili, Swedish, Tamil, Telugu, Thai, Turkish, Ukrainian, Urdu, Uzbek, Vietnamese, Welsh, and Zulu.
-
-Multiple regional accents and dialects are available for major languages (for example, 14 English locales, 22 Spanish locales, 16 Arabic locales, 5 Chinese locales/dialects, 4 French locales, 4 Tamil locales, 3 German locales, and 2 Portuguese locales).
-
-- **Default voice:** `en-US-AriaNeural` (US English).
-- **Example neural voice IDs:** `en-US-AriaNeural`, `en-US-GuyNeural`, `vi-VN-HoaiMyNeural`, `fr-FR-DeniseNeural`, `ja-JP-NanamiNeural`, `es-ES-ElviraNeural`, `de-DE-KatjaNeural`, `zh-CN-XiaoxiaoNeural`, and `ko-KR-SunHiNeural`.
-- **Voice selection:** The `POST /tts` API accepts any of the 309 supported neural voices via the `voice` parameter. The chat UI currently uses the default `en-US-AriaNeural` voice.
+- **Automatic language detection:** The chat UI reads each answer in its own language. Bavatino detects whether the answer is written in English, Vietnamese, French, Japanese, or Chinese and picks the matching voice. If the language can't be detected or isn't one of the five supported languages, the answer is read with the default English voice.
+- **Voice selection (API):** The `POST /tts` `voice` parameter accepts `auto` (default, detect from text), a language code (`en`, `vi`, `fr`, `ja`, `zh`), or any Microsoft Edge neural voice ID from those five languages (for example `en-GB-SoniaNeural` or `fr-CA-SylvieNeural`). Voices from any other language are rejected with HTTP `422`.
 
 ## TTS Service & Technical Requirements
 
-- **API endpoint:** `POST /tts` accepts JSON `{ "text": "...", "voice": "en-US-AriaNeural", "speed": 0.9 }` and streams `audio/mpeg` (MP3).
+- **API endpoint:** `POST /tts` accepts JSON `{ "text": "...", "voice": "auto", "speed": 0.9 }` and streams `audio/mpeg` (MP3).
 - **Speed range:** `0.5` to `2.0` (default **`0.9`**). Requests outside this range or with no speakable text return HTTP `422`.
 - **Internet requirement:** `EdgeTTSProvider` calls Microsoft's Edge TTS service and requires an active internet connection. Text sent to `/tts` is processed by Microsoft to synthesize speech.
 - **Local backend placeholder:** The service architecture includes a `LocalTTSProvider` placeholder (`TTS_BACKEND=local`) reserved for future offline engines such as Kokoro-82M or Piper. It is not yet implemented and currently returns HTTP `503`.

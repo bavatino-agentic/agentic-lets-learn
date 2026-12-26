@@ -6,7 +6,7 @@ QUESTION:
 
 Respond to the question using only the context. Cite the exact document name provided with each context passage and never rename it. Do not reveal internal dataset folders or filesystem paths.
 
-If this is an introduction request, explain what Bavatino is, what Let's Learn does, and which documented topics Bavatino can help with.
+If this is an introduction request, explain what Bavatino is, what Let's Talk does, and which documented topics Bavatino can help with.
 
 If the user asks to "Open <title or name>" or "Read <title or name>", present the full body content of the matching passage or document cleanly and verbatim without summarizing it or listing internal Record/Category headers. Put the title on its own bold line followed by a blank line before the body content, separate body paragraphs with blank lines, and never run the title inline into the first sentence, then end with Source: [document name].
 
